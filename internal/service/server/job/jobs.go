@@ -2,6 +2,7 @@ package job
 
 type CreateMinigameServer struct {
 	ServerID string `json:"server_id"`
+	JobID    string `json:"job_id,omitempty"`
 }
 
 func (CreateMinigameServer) Kind() string {
@@ -10,6 +11,7 @@ func (CreateMinigameServer) Kind() string {
 
 type DeleteMinigameServer struct {
 	ServerID string `json:"server_id"`
+	JobID    string `json:"job_id,omitempty"`
 }
 
 func (DeleteMinigameServer) Kind() string {

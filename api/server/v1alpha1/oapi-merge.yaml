@@ -3,6 +3,7 @@ inputs:
   - inputFile: ../../job/v1alpha1/spec/responses.yaml
   - inputFile: ../../common
   - inputFile: spec/flavor
+  - inputFile: spec/job
   - inputFile: spec/server
   - inputFile: spec/image
   - inputFile: spec/openapi.yaml

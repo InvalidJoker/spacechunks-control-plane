@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/caarlos0/env/v11"
-	jobendpointv1alpha1 "github.com/spacechunks/control-plane/internal/service/job/endpoint/v1alpha1"
 	"github.com/spacechunks/control-plane/internal/service/server"
 )
 
@@ -26,9 +25,6 @@ func main() {
 		ctx    = context.Background()
 		logger = slog.New(slog.NewJSONHandler(os.Stdout, nil))
 		mux    = http.NewServeMux()
-
-		// TODO: move to job.Init
-		jobHandler = jobendpointv1alpha1.NewHandler()
 	)
 
 	cfg, err := env.ParseAs[config]()
@@ -40,11 +36,6 @@ func main() {
 
 	if err := server.Init(ctx, logger, mux, cfg.ServerConfig); err != nil {
 		die(logger, "failed to initialize server service", err)
-	}
-
-	// TODO: move to job.Init
-	if err := jobendpointv1alpha1.AddToMux(logger, jobHandler, mux); err != nil {
-		die(logger, "failed adding job handlers", err)
 	}
 
 	serv := http.Server{

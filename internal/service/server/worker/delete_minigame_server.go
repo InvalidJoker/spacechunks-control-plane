@@ -39,7 +39,12 @@ func NewDeleteMinigameServerWorker(
 }
 
 func (w DeleteMinigameServerWorker) Work(ctx context.Context, riverJob *river.Job[job.DeleteMinigameServer]) error {
+	tracker := jobTracker{logger: w.logger, serverRepo: w.serverRepo}
+	tracker.start(ctx, riverJob.Args.JobID)
+
 	err := w.doWork(ctx, riverJob)
+	tracker.finish(ctx, riverJob.Args.JobID, riverJob.Attempt, riverJob.MaxAttempts, err, "server deletion failed")
+
 	if err != nil && riverJob.Attempt >= riverJob.MaxAttempts {
 		update := server.UpdateServerDBArgs{
 			ID:        riverJob.Args.ServerID,

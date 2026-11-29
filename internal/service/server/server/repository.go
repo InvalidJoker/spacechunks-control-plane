@@ -17,6 +17,8 @@ type CreateServerDBArgs struct {
 	ImageURL  string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	// Job, if set, is created in the same transaction as the server.
+	Job *Job
 }
 
 type UpdateServerDBArgs struct {
@@ -26,6 +28,15 @@ type UpdateServerDBArgs struct {
 	Network   *Network
 	State     *ServerState
 	UpdatedAt time.Time
+	// Job, if set, is created in the same transaction as the update.
+	Job *Job
+}
+
+type UpdateJobDBArgs struct {
+	ID        string
+	State     JobState
+	Error     *JobError
+	UpdatedAt time.Time
 }
 
 type Repository interface {
@@ -33,4 +44,6 @@ type Repository interface {
 	ServerByID(ctx context.Context, id string) (Server, error)
 	UpdateServer(ctx context.Context, args UpdateServerDBArgs, jobCfg *queue.JobInsertConfig) (Server, error)
 	DeleteServer(ctx context.Context, id string) (Server, error)
+	JobByID(ctx context.Context, projectID string, id string) (Job, error)
+	UpdateJob(ctx context.Context, args UpdateJobDBArgs) error
 }

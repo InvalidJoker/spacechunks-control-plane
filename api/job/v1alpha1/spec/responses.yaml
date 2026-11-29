@@ -1,13 +1,12 @@
 components:
   responses:
     JobCreateResponse:
-      description: The requested resource does not exist.
+      description: The job tracking the requested operation.
       content:
         application/json:
           schema:
-            required:
-              - job
             type: object
+            required: [job]
             properties:
               job:
-                $ref: '#/components/schemas/Job'
+                $ref: '#/components/schemas/JobReference'

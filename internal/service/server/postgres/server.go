@@ -49,6 +49,12 @@ func (db DB) CreateServer(
 			return fmt.Errorf("create: %w", err)
 		}
 
+		if args.Job != nil {
+			if err := createJob(ctx, q, *args.Job); err != nil {
+				return err
+			}
+		}
+
 		r, err := q.ServerByID(ctx, args.ID)
 		if err != nil {
 			return fmt.Errorf("server by id: %w", err)
@@ -156,6 +162,12 @@ func (db DB) UpdateServer(
 
 		if err := q.UpdateServer(ctx, update); err != nil {
 			return fmt.Errorf("update: %w", err)
+		}
+
+		if args.Job != nil {
+			if err := createJob(ctx, q, *args.Job); err != nil {
+				return err
+			}
 		}
 
 		r, err := q.ServerByID(ctx, args.ID)

@@ -185,6 +185,11 @@ type Job struct {
 	State      JobState `json:"state"`
 }
 
+// JobReference defines model for JobReference.
+type JobReference struct {
+	Id string `json:"id"`
+}
+
 // JobState defines model for JobState.
 type JobState string
 
@@ -229,8 +234,7 @@ type InternalServerError = Error
 
 // JobCreateResponse defines model for JobCreateResponse.
 type JobCreateResponse struct {
-	// Job Async op
-	Job Job `json:"job"`
+	Job JobReference `json:"job"`
 }
 
 // NotFoundError defines model for NotFoundError.
@@ -277,21 +281,24 @@ type ServerInterface interface {
 	// UploadImage Upload an image's contents
 	// (POST /server/v1alpha1/images/{id}/upload)
 	UploadImage(w http.ResponseWriter, r *http.Request, id string)
+	// GetJob Get a job
+	// (GET /server/v1alpha1/projects/{projectId}/jobs/{jobId})
+	GetJob(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, jobId openapi_types.UUID)
 	// ListServers List servers
-	// (GET /server/v1alpha1/servers)
-	ListServers(w http.ResponseWriter, r *http.Request)
+	// (GET /server/v1alpha1/projects/{projectId}/servers)
+	ListServers(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID)
 	// CreateServer Create a server
-	// (POST /server/v1alpha1/servers)
-	CreateServer(w http.ResponseWriter, r *http.Request)
+	// (POST /server/v1alpha1/projects/{projectId}/servers)
+	CreateServer(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID)
 	// DeleteServer Delete a server. The root volume is retained and not deleted with the server.
-	// (DELETE /server/v1alpha1/servers/{id})
-	DeleteServer(w http.ResponseWriter, r *http.Request, id string)
+	// (DELETE /server/v1alpha1/projects/{projectId}/servers/{id})
+	DeleteServer(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, id string)
 	// GetServer Get a server
-	// (GET /server/v1alpha1/servers/{id})
-	GetServer(w http.ResponseWriter, r *http.Request, id string)
+	// (GET /server/v1alpha1/projects/{projectId}/servers/{id})
+	GetServer(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, id string)
 	// UpdateServer Update a server
-	// (PATCH /server/v1alpha1/servers/{id})
-	UpdateServer(w http.ResponseWriter, r *http.Request, id string)
+	// (PATCH /server/v1alpha1/projects/{projectId}/servers/{id})
+	UpdateServer(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, id string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -449,11 +456,58 @@ func (siw *ServerInterfaceWrapper) UploadImage(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetJob operation middleware
+func (siw *ServerInterfaceWrapper) GetJob(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "jobId" -------------
+	var jobId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "jobId", r.PathValue("jobId"), &jobId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "jobId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetJob(w, r, projectId, jobId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListServers operation middleware
 func (siw *ServerInterfaceWrapper) ListServers(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListServers(w, r)
+		siw.Handler.ListServers(w, r, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -466,8 +520,20 @@ func (siw *ServerInterfaceWrapper) ListServers(w http.ResponseWriter, r *http.Re
 // CreateServer operation middleware
 func (siw *ServerInterfaceWrapper) CreateServer(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// ------------- Path parameter "projectId" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateServer(w, r)
+		siw.Handler.CreateServer(w, r, projectId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -483,6 +549,15 @@ func (siw *ServerInterfaceWrapper) DeleteServer(w http.ResponseWriter, r *http.R
 	var err error
 	_ = err
 
+	// ------------- Path parameter "projectId" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
 	// ------------- Path parameter "id" -------------
 	var id string
 
@@ -493,7 +568,7 @@ func (siw *ServerInterfaceWrapper) DeleteServer(w http.ResponseWriter, r *http.R
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteServer(w, r, id)
+		siw.Handler.DeleteServer(w, r, projectId, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -509,6 +584,15 @@ func (siw *ServerInterfaceWrapper) GetServer(w http.ResponseWriter, r *http.Requ
 	var err error
 	_ = err
 
+	// ------------- Path parameter "projectId" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
 	// ------------- Path parameter "id" -------------
 	var id string
 
@@ -519,7 +603,7 @@ func (siw *ServerInterfaceWrapper) GetServer(w http.ResponseWriter, r *http.Requ
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetServer(w, r, id)
+		siw.Handler.GetServer(w, r, projectId, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -535,6 +619,15 @@ func (siw *ServerInterfaceWrapper) UpdateServer(w http.ResponseWriter, r *http.R
 	var err error
 	_ = err
 
+	// ------------- Path parameter "projectId" -------------
+	var projectId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
+		return
+	}
+
 	// ------------- Path parameter "id" -------------
 	var id string
 
@@ -545,7 +638,7 @@ func (siw *ServerInterfaceWrapper) UpdateServer(w http.ResponseWriter, r *http.R
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateServer(w, r, id)
+		siw.Handler.UpdateServer(w, r, projectId, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -677,11 +770,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/flavors", wrapper.ListFlavors)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/flavors/{id}", wrapper.GetFlavors)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/servers", wrapper.ListServers)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/server/v1alpha1/servers", wrapper.CreateServer)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/server/v1alpha1/servers/{id}", wrapper.DeleteServer)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/servers/{id}", wrapper.GetServer)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/server/v1alpha1/servers/{id}", wrapper.UpdateServer)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/projects/{projectId}/jobs/{jobId}", wrapper.GetJob)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/projects/{projectId}/servers", wrapper.ListServers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/server/v1alpha1/projects/{projectId}/servers", wrapper.CreateServer)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/server/v1alpha1/projects/{projectId}/servers/{id}", wrapper.DeleteServer)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/projects/{projectId}/servers/{id}", wrapper.GetServer)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/server/v1alpha1/projects/{projectId}/servers/{id}", wrapper.UpdateServer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/images", wrapper.ListImages)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/server/v1alpha1/images", wrapper.CreateImage)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/server/v1alpha1/images/{id}", wrapper.DeleteImage)
@@ -698,8 +792,7 @@ type ConflictErrorJSONResponse Error
 type InternalServerErrorJSONResponse Error
 
 type JobCreateResponseJSONResponse struct {
-	// Job Async op
-	Job Job `json:"job"`
+	Job JobReference `json:"job"`
 }
 
 type NotFoundErrorJSONResponse Error
@@ -1019,7 +1112,48 @@ func (response UploadImage500JSONResponse) VisitUploadImageResponse(w http.Respo
 	return err
 }
 
+type GetJobRequestObject struct {
+	ProjectId openapi_types.UUID `json:"projectId"`
+	JobId     openapi_types.UUID `json:"jobId"`
+}
+
+type GetJobResponseObject interface {
+	VisitGetJobResponse(w http.ResponseWriter) error
+}
+
+type GetJob200JSONResponse struct {
+	// Job Async op
+	Job Job `json:"job"`
+}
+
+func (response GetJob200JSONResponse) VisitGetJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetJob404JSONResponse struct{ NotFoundErrorJSONResponse }
+
+func (response GetJob404JSONResponse) VisitGetJobResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListServersRequestObject struct {
+	ProjectId openapi_types.UUID `json:"projectId"`
 }
 
 type ListServersResponseObject interface {
@@ -1043,7 +1177,8 @@ func (response ListServers200JSONResponse) VisitListServersResponse(w http.Respo
 }
 
 type CreateServerRequestObject struct {
-	Body *CreateServerJSONRequestBody
+	ProjectId openapi_types.UUID `json:"projectId"`
+	Body      *CreateServerJSONRequestBody
 }
 
 type CreateServerResponseObject interface {
@@ -1065,7 +1200,8 @@ func (response CreateServer202JSONResponse) VisitCreateServerResponse(w http.Res
 }
 
 type DeleteServerRequestObject struct {
-	Id string `json:"id"`
+	ProjectId openapi_types.UUID `json:"projectId"`
+	Id        string             `json:"id"`
 }
 
 type DeleteServerResponseObject interface {
@@ -1101,7 +1237,8 @@ func (response DeleteServer404JSONResponse) VisitDeleteServerResponse(w http.Res
 }
 
 type GetServerRequestObject struct {
-	Id string `json:"id"`
+	ProjectId openapi_types.UUID `json:"projectId"`
+	Id        string             `json:"id"`
 }
 
 type GetServerResponseObject interface {
@@ -1137,8 +1274,9 @@ func (response GetServer404JSONResponse) VisitGetServerResponse(w http.ResponseW
 }
 
 type UpdateServerRequestObject struct {
-	Id   string `json:"id"`
-	Body *UpdateServerJSONRequestBody
+	ProjectId openapi_types.UUID `json:"projectId"`
+	Id        string             `json:"id"`
+	Body      *UpdateServerJSONRequestBody
 }
 
 type UpdateServerResponseObject interface {
@@ -1182,20 +1320,23 @@ type StrictServerInterface interface {
 	// UploadImage Upload an image's contents
 	// (POST /server/v1alpha1/images/{id}/upload)
 	UploadImage(ctx context.Context, request UploadImageRequestObject) (UploadImageResponseObject, error)
+	// GetJob Get a job
+	// (GET /server/v1alpha1/projects/{projectId}/jobs/{jobId})
+	GetJob(ctx context.Context, request GetJobRequestObject) (GetJobResponseObject, error)
 	// ListServers List servers
-	// (GET /server/v1alpha1/servers)
+	// (GET /server/v1alpha1/projects/{projectId}/servers)
 	ListServers(ctx context.Context, request ListServersRequestObject) (ListServersResponseObject, error)
 	// CreateServer Create a server
-	// (POST /server/v1alpha1/servers)
+	// (POST /server/v1alpha1/projects/{projectId}/servers)
 	CreateServer(ctx context.Context, request CreateServerRequestObject) (CreateServerResponseObject, error)
 	// DeleteServer Delete a server. The root volume is retained and not deleted with the server.
-	// (DELETE /server/v1alpha1/servers/{id})
+	// (DELETE /server/v1alpha1/projects/{projectId}/servers/{id})
 	DeleteServer(ctx context.Context, request DeleteServerRequestObject) (DeleteServerResponseObject, error)
 	// GetServer Get a server
-	// (GET /server/v1alpha1/servers/{id})
+	// (GET /server/v1alpha1/projects/{projectId}/servers/{id})
 	GetServer(ctx context.Context, request GetServerRequestObject) (GetServerResponseObject, error)
 	// UpdateServer Update a server
-	// (PATCH /server/v1alpha1/servers/{id})
+	// (PATCH /server/v1alpha1/projects/{projectId}/servers/{id})
 	UpdateServer(ctx context.Context, request UpdateServerRequestObject) (UpdateServerResponseObject, error)
 }
 
@@ -1428,9 +1569,38 @@ func (sh *strictHandler) UploadImage(w http.ResponseWriter, r *http.Request, id 
 	}
 }
 
+// GetJob operation middleware
+func (sh *strictHandler) GetJob(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, jobId openapi_types.UUID) {
+	var request GetJobRequestObject
+
+	request.ProjectId = projectId
+	request.JobId = jobId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetJob(ctx, request.(GetJobRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetJob")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetJobResponseObject); ok {
+		if err := validResponse.VisitGetJobResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListServers operation middleware
-func (sh *strictHandler) ListServers(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) ListServers(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID) {
 	var request ListServersRequestObject
+
+	request.ProjectId = projectId
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.ListServers(ctx, request.(ListServersRequestObject))
@@ -1453,8 +1623,10 @@ func (sh *strictHandler) ListServers(w http.ResponseWriter, r *http.Request) {
 }
 
 // CreateServer operation middleware
-func (sh *strictHandler) CreateServer(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) CreateServer(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID) {
 	var request CreateServerRequestObject
+
+	request.ProjectId = projectId
 
 	var body CreateServerJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -1484,9 +1656,10 @@ func (sh *strictHandler) CreateServer(w http.ResponseWriter, r *http.Request) {
 }
 
 // DeleteServer operation middleware
-func (sh *strictHandler) DeleteServer(w http.ResponseWriter, r *http.Request, id string) {
+func (sh *strictHandler) DeleteServer(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, id string) {
 	var request DeleteServerRequestObject
 
+	request.ProjectId = projectId
 	request.Id = id
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
@@ -1510,9 +1683,10 @@ func (sh *strictHandler) DeleteServer(w http.ResponseWriter, r *http.Request, id
 }
 
 // GetServer operation middleware
-func (sh *strictHandler) GetServer(w http.ResponseWriter, r *http.Request, id string) {
+func (sh *strictHandler) GetServer(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, id string) {
 	var request GetServerRequestObject
 
+	request.ProjectId = projectId
 	request.Id = id
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
@@ -1536,9 +1710,10 @@ func (sh *strictHandler) GetServer(w http.ResponseWriter, r *http.Request, id st
 }
 
 // UpdateServer operation middleware
-func (sh *strictHandler) UpdateServer(w http.ResponseWriter, r *http.Request, id string) {
+func (sh *strictHandler) UpdateServer(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, id string) {
 	var request UpdateServerRequestObject
 
+	request.ProjectId = projectId
 	request.Id = id
 
 	var body UpdateServerJSONRequestBody
@@ -1573,31 +1748,32 @@ func (sh *strictHandler) UpdateServer(w http.ResponseWriter, r *http.Request, id
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"e7K1LP8bAA==",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

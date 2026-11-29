@@ -24,11 +24,6 @@ dbschema:
 	$(call start_db)
 	@docker stop testdb
 
-.PHONY: job-api
-job-api: FILE = ./api/job/v1alpha1/oapi-merge.yaml
-job-api: api-spec
-	$(MAKE) oapi-codegen OAPI_GEN_FILE=./api/job/v1alpha1/oapi-gen.yaml  OAPI_SPEC=./api/job/v1alpha1/spec/openapi.bundled.yaml
-
 .PHONY: server-api
 server-api: FILE = ./api/server/v1alpha1/oapi-merge.yaml
 server-api: api-spec

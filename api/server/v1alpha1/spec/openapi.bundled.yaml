@@ -45,7 +45,47 @@ paths:
                 $ref: '#/components/schemas/Flavor'
         '404':
           $ref: '#/components/responses/NotFoundError'
-  /server/v1alpha1/servers:
+  /server/v1alpha1/projects/{projectId}/jobs/{jobId}:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: get_job
+      summary: Get a job
+      tags:
+        - jobs
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - job
+                properties:
+                  job:
+                    $ref: '#/components/schemas/Job'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+  /server/v1alpha1/projects/{projectId}/servers:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
     get:
       operationId: list_servers
       summary: List servers
@@ -79,8 +119,14 @@ paths:
       responses:
         '202':
           $ref: '#/components/responses/JobCreateResponse'
-  /server/v1alpha1/servers/{id}:
+  /server/v1alpha1/projects/{projectId}/servers/{id}:
     parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
       - name: id
         in: path
         required: true
@@ -266,6 +312,13 @@ components:
           type: string
         error:
           $ref: '#/components/schemas/Error'
+    JobReference:
+      type: object
+      required:
+        - id
+      properties:
+        id:
+          type: string
     Error:
       type: object
       required:
@@ -441,16 +494,16 @@ components:
           type: string
   responses:
     JobCreateResponse:
-      description: The requested resource does not exist.
+      description: The job tracking the requested operation.
       content:
         application/json:
           schema:
+            type: object
             required:
               - job
-            type: object
             properties:
               job:
-                $ref: '#/components/schemas/Job'
+                $ref: '#/components/schemas/JobReference'
     NotFoundError:
       description: The requested resource does not exist.
       content:

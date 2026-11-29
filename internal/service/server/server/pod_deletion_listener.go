@@ -78,7 +78,7 @@ func (l PodDeletionListener) podDeleteHandler(clusterName string, pod *corev1.Po
 
 	// FIXME: right now this thing has a big flaw: if this call errors, the pod is gone, but the db entry is still
 	//        present. right now, we don't care about this, but this might need fixing at some point.
-	if _, err := l.serverService.DeleteMinigameServer(ctx, id); err != nil {
+	if _, _, err := l.serverService.DeleteMinigameServer(ctx, DeleteMinigameServerArgs{ID: id}); err != nil {
 		if errors.Is(err, ErrServerNotFound) {
 			return
 		}

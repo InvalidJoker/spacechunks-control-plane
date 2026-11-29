@@ -1,5 +1,12 @@
 paths:
-  /server/v1alpha1/servers:
+  /server/v1alpha1/projects/{projectId}/servers:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
     get:
       operationId: list_servers
       summary: List servers
@@ -32,8 +39,14 @@ paths:
       responses:
         '202':
           $ref: '#/components/responses/JobCreateResponse'
-  /server/v1alpha1/servers/{id}:
+  /server/v1alpha1/projects/{projectId}/servers/{id}:
     parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
       - name: id
         in: path
         required: true
