@@ -110,6 +110,15 @@ type Cluster struct {
 	UpdatedAt        time.Time
 }
 
+type Image struct {
+	ID        string
+	Name      string
+	Labels    []byte
+	Uploaded  bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type SchemaMigration struct {
 	Version string
 }

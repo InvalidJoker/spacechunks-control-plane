@@ -59,6 +59,20 @@ CREATE TABLE public.cluster (
 
 
 --
+-- Name: image; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.image (
+    id uuid NOT NULL,
+    name character varying(256) DEFAULT ''::character varying NOT NULL,
+    labels jsonb DEFAULT '{}'::jsonb NOT NULL,
+    uploaded boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -92,6 +106,14 @@ CREATE TABLE public.server (
 
 ALTER TABLE ONLY public.cluster
     ADD CONSTRAINT cluster_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: image image_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.image
+    ADD CONSTRAINT image_pkey PRIMARY KEY (id);
 
 
 --
@@ -130,4 +152,5 @@ ALTER TABLE ONLY public.server
 --
 
 INSERT INTO public.schema_migrations (version) VALUES
-    ('20261031125720');
+    ('20261031125720'),
+    ('20261219125801');

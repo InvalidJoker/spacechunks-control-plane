@@ -61,6 +61,41 @@ func (q *Queries) BestCluster(ctx context.Context) (BestClusterRow, error) {
 	return i, err
 }
 
+const createImage = `-- name: CreateImage :exec
+
+INSERT INTO image
+    (id, name, labels, uploaded, created_at, updated_at)
+VALUES
+    ($1, $2, $3, $4, $5, $6)
+`
+
+type CreateImageParams struct {
+	ID        string
+	Name      string
+	Labels    []byte
+	Uploaded  bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// IMAGE
+//
+//	INSERT INTO image
+//	    (id, name, labels, uploaded, created_at, updated_at)
+//	VALUES
+//	    ($1, $2, $3, $4, $5, $6)
+func (q *Queries) CreateImage(ctx context.Context, arg CreateImageParams) error {
+	_, err := q.db.Exec(ctx, createImage,
+		arg.ID,
+		arg.Name,
+		arg.Labels,
+		arg.Uploaded,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	return err
+}
+
 const createServer = `-- name: CreateServer :exec
 
 INSERT INTO server
@@ -118,6 +153,27 @@ func (q *Queries) DeleteServer(ctx context.Context, id string) error {
 	return err
 }
 
+const imageByID = `-- name: ImageByID :one
+SELECT id, name, labels, uploaded, created_at, updated_at FROM image WHERE id = $1
+`
+
+// ImageByID
+//
+//	SELECT id, name, labels, uploaded, created_at, updated_at FROM image WHERE id = $1
+func (q *Queries) ImageByID(ctx context.Context, id string) (Image, error) {
+	row := q.db.QueryRow(ctx, imageByID, id)
+	var i Image
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Labels,
+		&i.Uploaded,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const serverByID = `-- name: ServerByID :one
 SELECT
     server.id, server.type, server.name, server.state, server.labels, server.address, server.port, server.image_url, server.cluster_id, server.created_at, server.updated_at,
@@ -163,6 +219,30 @@ func (q *Queries) ServerByID(ctx context.Context, id string) (ServerByIDRow, err
 		&i.Cluster.UpdatedAt,
 	)
 	return i, err
+}
+
+const updateImage = `-- name: UpdateImage :exec
+UPDATE image SET
+    uploaded = $1,
+    updated_at = $2
+WHERE id = $3
+`
+
+type UpdateImageParams struct {
+	Uploaded  bool
+	UpdatedAt time.Time
+	ID        string
+}
+
+// UpdateImage
+//
+//	UPDATE image SET
+//	    uploaded = $1,
+//	    updated_at = $2
+//	WHERE id = $3
+func (q *Queries) UpdateImage(ctx context.Context, arg UpdateImageParams) error {
+	_, err := q.db.Exec(ctx, updateImage, arg.Uploaded, arg.UpdatedAt, arg.ID)
+	return err
 }
 
 const updateServer = `-- name: UpdateServer :exec

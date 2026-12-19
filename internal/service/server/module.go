@@ -7,10 +7,15 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/spacechunks/control-plane/internal/queue"
 	endpointv1alpha1 "github.com/spacechunks/control-plane/internal/service/server/endpoint/v1alpha1"
+	"github.com/spacechunks/control-plane/internal/service/server/image"
 	"github.com/spacechunks/control-plane/internal/service/server/kube"
 	"github.com/spacechunks/control-plane/internal/service/server/postgres"
 	"github.com/spacechunks/control-plane/internal/service/server/postgres/migrations"
@@ -28,6 +33,12 @@ type Config struct {
 	MonServiceAccountName  string          `env:"MON_SERVICE_ACCOUNT_NAME,required"`
 	MonPlayerCheckInterval time.Duration   `env:"MON_PLAYER_CHECK_INTERVAL,required"`
 	MonImage               string          `env:"MON_IMAGE,required"`
+	ImageS3Bucket          string          `env:"IMAGE_S3_BUCKET,required"`
+	ImageS3Region          string          `env:"IMAGE_S3_REGION"`
+	ImageS3Endpoint        string          `env:"IMAGE_S3_ENDPOINT"`
+	ImageS3AccessKey       string          `env:"IMAGE_S3_ACCESS_KEY"`
+	ImageS3SecretKey       string          `env:"IMAGE_S3_SECRET_KEY"`
+	ImageS3UsePathStyle    bool            `env:"IMAGE_S3_USE_PATH_STYLE"`
 }
 
 var (
@@ -98,6 +109,23 @@ func Init(ctx context.Context, logger *slog.Logger, mux *http.ServeMux, cfg Conf
 		return fmt.Errorf("migrate riverqueue: %w", err)
 	}
 
+	awsCfg, err := awsconfig.LoadDefaultConfig(ctx,
+		awsconfig.WithRegion(cfg.ImageS3Region),
+		awsconfig.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(
+			cfg.ImageS3AccessKey, cfg.ImageS3SecretKey, "",
+		)),
+	)
+	if err != nil {
+		return fmt.Errorf("load aws config: %w", err)
+	}
+
+	s3Client := s3.NewFromConfig(awsCfg, func(o *s3.Options) {
+		if cfg.ImageS3Endpoint != "" {
+			o.BaseEndpoint = aws.String(cfg.ImageS3Endpoint)
+		}
+		o.UsePathStyle = cfg.ImageS3UsePathStyle
+	})
+
 	var (
 		serverService = server.NewService(
 			logger.With("component", "server-service"),
@@ -107,7 +135,15 @@ func Init(ctx context.Context, logger *slog.Logger, mux *http.ServeMux, cfg Conf
 			cfg.Namespace,
 			q,
 		)
-		serverHandler = endpointv1alpha1.NewHandler(serverService)
+
+		imgService = image.NewService(
+			logger.With("component", "image-service"),
+			pg,
+			s3Client,
+			cfg.ImageS3Bucket,
+		)
+
+		serverHandler = endpointv1alpha1.NewHandler(serverService, imgService)
 		lis           = server.NewPodDeletionListener(
 			logger.With("component", "pod-deletion-listener"),
 			serverService,

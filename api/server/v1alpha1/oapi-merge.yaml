@@ -4,5 +4,6 @@ inputs:
   - inputFile: ../../common
   - inputFile: spec/flavor
   - inputFile: spec/server
+  - inputFile: spec/image
   - inputFile: spec/openapi.yaml
 output: ./spec/openapi.bundled.yaml

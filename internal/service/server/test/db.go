@@ -2,9 +2,11 @@ package test
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
+	"github.com/spacechunks/control-plane/internal/service/server/image"
 	"github.com/spacechunks/control-plane/internal/service/server/kube"
 	"github.com/spacechunks/control-plane/internal/service/server/server"
 	testdb "github.com/spacechunks/control-plane/internal/test/db"
@@ -49,6 +51,36 @@ VALUES
 			)
 			require.NoError(t, err)
 		}
+	}
+}
+
+func InsertImages(t *testing.T, images ...image.Image) {
+	var (
+		ctx = context.Background()
+		q   = `
+INSERT INTO image
+    (id, name, labels, uploaded, created_at, updated_at)
+VALUES
+    ($1, $2, $3, $4, $5, $6);
+`
+		conn = testdb.New(t)
+	)
+
+	for _, img := range images {
+		labels, err := json.Marshal(img.Labels)
+		require.NoError(t, err)
+
+		_, err = conn.Exec(
+			ctx,
+			q,
+			img.ID,
+			img.Name,
+			labels,
+			img.Uploaded,
+			img.CreatedAt,
+			img.UpdatedAt,
+		)
+		require.NoError(t, err)
 	}
 }
 

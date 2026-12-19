@@ -43,3 +43,25 @@ WHERE cluster.slots > (SELECT COUNT(*) FROM server WHERE cluster_id = cluster.id
 GROUP BY cluster.id
 ORDER BY server_count ASC, random() ASC
 LIMIT 1;
+
+--
+-- IMAGE
+--
+
+-- name: CreateImage :exec
+INSERT INTO image
+    (id, name, labels, uploaded, created_at, updated_at)
+VALUES
+    ($1, $2, $3, $4, $5, $6);
+
+-- name: UpdateImage :exec
+UPDATE image SET
+    uploaded = $1,
+    updated_at = $2
+WHERE id = $3;
+
+-- name: ImageByID :one
+SELECT * FROM image WHERE id = $1;
+
+-- DeleteImage :exec
+DELETE FROM image WHERE id = $1;

@@ -1,0 +1,53 @@
+components:
+  schemas:
+    CreateImageRequest:
+      type: object
+      required:
+        - name
+        - labels
+      properties:
+        name:
+          type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+
+    CreateImageResponse:
+      type: object
+      required:
+        - image
+      properties:
+        image:
+          $ref: '#/components/schemas/Image'
+
+    GetImageResponse:
+      type: object
+      required:
+        - image
+      properties:
+        image:
+          $ref: '#/components/schemas/Image'
+
+    Image:
+      type: object
+      required:
+        - id
+        - name
+        - labels
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+

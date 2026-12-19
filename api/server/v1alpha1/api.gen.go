@@ -12,6 +12,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"path"
@@ -115,6 +116,17 @@ func (e ServerType) Valid() bool {
 	}
 }
 
+// CreateImageRequest defines model for CreateImageRequest.
+type CreateImageRequest struct {
+	Labels map[string]string `json:"labels"`
+	Name   string            `json:"name"`
+}
+
+// CreateImageResponse defines model for CreateImageResponse.
+type CreateImageResponse struct {
+	Image Image `json:"image"`
+}
+
 // CreateServerRequest defines model for CreateServerRequest.
 type CreateServerRequest struct {
 	FlavorId string             `json:"flavorId"`
@@ -146,9 +158,23 @@ type Flavor struct {
 // FlavorArch defines model for FlavorArch.
 type FlavorArch string
 
+// GetImageResponse defines model for GetImageResponse.
+type GetImageResponse struct {
+	Image Image `json:"image"`
+}
+
 // GetServerResponse defines model for GetServerResponse.
 type GetServerResponse struct {
 	Server Server `json:"server"`
+}
+
+// Image defines model for Image.
+type Image struct {
+	CreatedAt string            `json:"createdAt"`
+	Id        string            `json:"id"`
+	Labels    map[string]string `json:"labels"`
+	Name      string            `json:"name"`
+	UpdatedAt string            `json:"updatedAt"`
 }
 
 // Job Async op
@@ -192,6 +218,15 @@ type UpdateServerRequest struct {
 	Name     *string            `json:"name,omitempty"`
 }
 
+// BadRequestError defines model for BadRequestError.
+type BadRequestError = Error
+
+// ConflictError defines model for ConflictError.
+type ConflictError = Error
+
+// InternalServerError defines model for InternalServerError.
+type InternalServerError = Error
+
 // JobCreateResponse defines model for JobCreateResponse.
 type JobCreateResponse struct {
 	// Job Async op
@@ -200,6 +235,18 @@ type JobCreateResponse struct {
 
 // NotFoundError defines model for NotFoundError.
 type NotFoundError = Error
+
+// UploadImageMultipartBody defines parameters for UploadImage.
+type UploadImageMultipartBody struct {
+	// File zstd-compressed OCI artifact.
+	File openapi_types.File `json:"file"`
+}
+
+// CreateImageJSONRequestBody defines body for CreateImage for application/json ContentType.
+type CreateImageJSONRequestBody = CreateImageRequest
+
+// UploadImageMultipartRequestBody defines body for UploadImage for multipart/form-data ContentType.
+type UploadImageMultipartRequestBody UploadImageMultipartBody
 
 // CreateServerJSONRequestBody defines body for CreateServer for application/json ContentType.
 type CreateServerJSONRequestBody = CreateServerRequest
@@ -215,6 +262,21 @@ type ServerInterface interface {
 	// GetFlavors Get a flavor
 	// (GET /server/v1alpha1/flavors/{id})
 	GetFlavors(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListImages List images
+	// (GET /server/v1alpha1/images)
+	ListImages(w http.ResponseWriter, r *http.Request)
+	// CreateImage Create an image
+	// (POST /server/v1alpha1/images)
+	CreateImage(w http.ResponseWriter, r *http.Request)
+	// DeleteImage Deletes an image
+	// (DELETE /server/v1alpha1/images/{id})
+	DeleteImage(w http.ResponseWriter, r *http.Request, id string)
+	// GetImage Get an image
+	// (GET /server/v1alpha1/images/{id})
+	GetImage(w http.ResponseWriter, r *http.Request, id string)
+	// UploadImage Upload an image's contents
+	// (POST /server/v1alpha1/images/{id}/upload)
+	UploadImage(w http.ResponseWriter, r *http.Request, id string)
 	// ListServers List servers
 	// (GET /server/v1alpha1/servers)
 	ListServers(w http.ResponseWriter, r *http.Request)
@@ -272,6 +334,112 @@ func (siw *ServerInterfaceWrapper) GetFlavors(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetFlavors(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListImages operation middleware
+func (siw *ServerInterfaceWrapper) ListImages(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListImages(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateImage operation middleware
+func (siw *ServerInterfaceWrapper) CreateImage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateImage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteImage operation middleware
+func (siw *ServerInterfaceWrapper) DeleteImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteImage(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetImage operation middleware
+func (siw *ServerInterfaceWrapper) GetImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetImage(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadImage operation middleware
+func (siw *ServerInterfaceWrapper) UploadImage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadImage(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -514,9 +682,20 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/server/v1alpha1/servers/{id}", wrapper.DeleteServer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/servers/{id}", wrapper.GetServer)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/server/v1alpha1/servers/{id}", wrapper.UpdateServer)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/images", wrapper.ListImages)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/server/v1alpha1/images", wrapper.CreateImage)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/server/v1alpha1/images/{id}", wrapper.DeleteImage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/images/{id}", wrapper.GetImage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/server/v1alpha1/images/{id}/upload", wrapper.UploadImage)
 
 	return m
 }
+
+type BadRequestErrorJSONResponse Error
+
+type ConflictErrorJSONResponse Error
+
+type InternalServerErrorJSONResponse Error
 
 type JobCreateResponseJSONResponse struct {
 	// Job Async op
@@ -580,6 +759,262 @@ func (response GetFlavors404JSONResponse) VisitGetFlavorsResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListImagesRequestObject struct {
+}
+
+type ListImagesResponseObject interface {
+	VisitListImagesResponse(w http.ResponseWriter) error
+}
+
+type ListImages200JSONResponse struct {
+	Images []Image `json:"images"`
+}
+
+func (response ListImages200JSONResponse) VisitListImagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListImages500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response ListImages500JSONResponse) VisitListImagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImageRequestObject struct {
+	Body *CreateImageJSONRequestBody
+}
+
+type CreateImageResponseObject interface {
+	VisitCreateImageResponse(w http.ResponseWriter) error
+}
+
+type CreateImage200JSONResponse CreateImageResponse
+
+func (response CreateImage200JSONResponse) VisitCreateImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateImage500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response CreateImage500JSONResponse) VisitCreateImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteImageRequestObject struct {
+	Id string `json:"id"`
+}
+
+type DeleteImageResponseObject interface {
+	VisitDeleteImageResponse(w http.ResponseWriter) error
+}
+
+type DeleteImage200JSONResponse Image
+
+func (response DeleteImage200JSONResponse) VisitDeleteImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteImage404JSONResponse struct{ NotFoundErrorJSONResponse }
+
+func (response DeleteImage404JSONResponse) VisitDeleteImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteImage500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response DeleteImage500JSONResponse) VisitDeleteImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImageRequestObject struct {
+	Id string `json:"id"`
+}
+
+type GetImageResponseObject interface {
+	VisitGetImageResponse(w http.ResponseWriter) error
+}
+
+type GetImage200JSONResponse GetImageResponse
+
+func (response GetImage200JSONResponse) VisitGetImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImage404JSONResponse struct{ NotFoundErrorJSONResponse }
+
+func (response GetImage404JSONResponse) VisitGetImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetImage500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response GetImage500JSONResponse) VisitGetImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadImageRequestObject struct {
+	Id   string `json:"id"`
+	Body *multipart.Reader
+}
+
+type UploadImageResponseObject interface {
+	VisitUploadImageResponse(w http.ResponseWriter) error
+}
+
+type UploadImage201Response struct {
+}
+
+func (response UploadImage201Response) VisitUploadImageResponse(w http.ResponseWriter) error {
+	w.WriteHeader(201)
+	return nil
+}
+
+type UploadImage400JSONResponse struct{ BadRequestErrorJSONResponse }
+
+func (response UploadImage400JSONResponse) VisitUploadImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadImage404JSONResponse struct{ NotFoundErrorJSONResponse }
+
+func (response UploadImage404JSONResponse) VisitUploadImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadImage409JSONResponse struct{ ConflictErrorJSONResponse }
+
+func (response UploadImage409JSONResponse) VisitUploadImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadImage500JSONResponse struct {
+	InternalServerErrorJSONResponse
+}
+
+func (response UploadImage500JSONResponse) VisitUploadImageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -732,6 +1167,21 @@ type StrictServerInterface interface {
 	// GetFlavors Get a flavor
 	// (GET /server/v1alpha1/flavors/{id})
 	GetFlavors(ctx context.Context, request GetFlavorsRequestObject) (GetFlavorsResponseObject, error)
+	// ListImages List images
+	// (GET /server/v1alpha1/images)
+	ListImages(ctx context.Context, request ListImagesRequestObject) (ListImagesResponseObject, error)
+	// CreateImage Create an image
+	// (POST /server/v1alpha1/images)
+	CreateImage(ctx context.Context, request CreateImageRequestObject) (CreateImageResponseObject, error)
+	// DeleteImage Deletes an image
+	// (DELETE /server/v1alpha1/images/{id})
+	DeleteImage(ctx context.Context, request DeleteImageRequestObject) (DeleteImageResponseObject, error)
+	// GetImage Get an image
+	// (GET /server/v1alpha1/images/{id})
+	GetImage(ctx context.Context, request GetImageRequestObject) (GetImageResponseObject, error)
+	// UploadImage Upload an image's contents
+	// (POST /server/v1alpha1/images/{id}/upload)
+	UploadImage(ctx context.Context, request UploadImageRequestObject) (UploadImageResponseObject, error)
 	// ListServers List servers
 	// (GET /server/v1alpha1/servers)
 	ListServers(ctx context.Context, request ListServersRequestObject) (ListServersResponseObject, error)
@@ -831,6 +1281,146 @@ func (sh *strictHandler) GetFlavors(w http.ResponseWriter, r *http.Request, id o
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetFlavorsResponseObject); ok {
 		if err := validResponse.VisitGetFlavorsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListImages operation middleware
+func (sh *strictHandler) ListImages(w http.ResponseWriter, r *http.Request) {
+	var request ListImagesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListImages(ctx, request.(ListImagesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListImages")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListImagesResponseObject); ok {
+		if err := validResponse.VisitListImagesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateImage operation middleware
+func (sh *strictHandler) CreateImage(w http.ResponseWriter, r *http.Request) {
+	var request CreateImageRequestObject
+
+	var body CreateImageJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateImage(ctx, request.(CreateImageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateImage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateImageResponseObject); ok {
+		if err := validResponse.VisitCreateImageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteImage operation middleware
+func (sh *strictHandler) DeleteImage(w http.ResponseWriter, r *http.Request, id string) {
+	var request DeleteImageRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteImage(ctx, request.(DeleteImageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteImage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteImageResponseObject); ok {
+		if err := validResponse.VisitDeleteImageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetImage operation middleware
+func (sh *strictHandler) GetImage(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetImageRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetImage(ctx, request.(GetImageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetImage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetImageResponseObject); ok {
+		if err := validResponse.VisitGetImageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadImage operation middleware
+func (sh *strictHandler) UploadImage(w http.ResponseWriter, r *http.Request, id string) {
+	var request UploadImageRequestObject
+
+	request.Id = id
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UploadImage(ctx, request.(UploadImageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadImage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadImageResponseObject); ok {
+		if err := validResponse.VisitUploadImageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -983,24 +1573,31 @@ func (sh *strictHandler) UpdateServer(w http.ResponseWriter, r *http.Request, id
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"zFdNc9s2EP0rGLRHVrJTTw66OW3jidummdg9OZ4ORKxEuCSAAkslGg//e2cBUhJFUFIape1JFLFf7+3D",
-	"Enjmuams0aDR89kzd+Ct0R7Cn1sz/8GBQHjfvqWXudEIGulRWFuqXKAyevrkjaZ3Pi+gEvRknbHgUMVY",
-	"T2ZOP986WPAZ/2a6TTuNLn56a+a8aTLu4K9aOZB89hDcHjOOawt8xs38CXLkDVlJ8LlTlpLzGb8vgJEf",
-	"eATJHHhTuxyYNOCZNsjgk/I44U3G3xp8bWotf3LOuM8CdKj2GO0LCmuyNlNgK9J+B24F7n30HlK6KMXK",
-	"uDeSnluCPDqllwSzFHMog5mQUlExonzXcx+47JGccS0qOGB5mJFY/D1Z7jc1uLfhsy2Mx0QJmy71oVfg",
-	"vVgeLq7fh19FXigN3zkQUsxLYECRGRlnDCbLCfvAV6JUMnT/j7D6gU94tp8gjaUrKIXhdQA4BCFcXhxj",
-	"Mfpek2WT8dzWofHGVQL5jC9KI3Bboq6rOTi+r8EER0r24tS1kkOkhKoybk2m8ElUtqS6H/jljXrFHxPm",
-	"I3rZYyykanvfJojIssjIOIXXLWGg64oiCVe9vCK3Sr68SlZ0A9htou0E63fBh/XT1DzA0jqnSr6NA6+v",
-	"wmu/1jkzlmd7VUCn8xOGTNe+AdpuuoyMBI8C4YQhfBfskm2LIXqZRrDfdcm6ZlnQkgrJuKu1jk+UvwQE",
-	"Cr0QqgSZ7OLdpkWfMQDVfzAXNeBH4/48TUxvW+NTOxO92uacawbvbsauuQcHcr/24UyT0oFP82iNw50F",
-	"pRGWiT3VhWgdxos4ILHcgcB9tdVWdi8llNA+xp03Lrv7te0lAVtABU6UVCA4r3w4PWS8UloticlUrN+t",
-	"/P9+0JvkAUvphQnGCktai8Wz63dveMZXhDyMtNWlKG0hLim+saCFVXzGv59cTi6IIYFFKG4aR+W0M59G",
-	"sGFtCYEMwhK+vsQA/0V5fN3aZP1z6YuLiy84ie4kVgiVP+0TvMOncE6sB7Ltwp5yWv3t5+Du66oSbt2C",
-	"ZYsNWhRL34tJ1mMMTp+VbEZpvIFzsXgKR2moGb+6uBoLsalp2j+Z9wm6AWSiZShJEEnNiQoQqLUPz1xR",
-	"dpJfN+Bmcdhte4auhmwH4JHjUPOYakL8f1jGd63NWWW8k/gkGXcnmCMy7sL+cxn7DdquS5uY4SPgEyzt",
-	"3nfaHoHHV0auzybR1JWqaZp9QTSDJr04rtzhRbnPS1xkouUmSc0BcW12ePhswZC+H8P7HfrOAOAMmzaW",
-	"tYE9YeEybAyylSnrCpjyzAEKpUEyoWW4EEeMkn1UWDAsoHMe0dPY0Bsj43wzb3i3+Nrj74B6zjD+BuOO",
-	"YmJeDOndPcx8pd2aOi/9W7s15j6yW5vm7wEA",
+	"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",
+	"e7K1LP8bAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

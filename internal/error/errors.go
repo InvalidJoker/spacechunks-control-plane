@@ -11,6 +11,14 @@ type APIError struct {
 	StatusCode int    `json:"-"`
 }
 
+func BadRequest(msg string) *APIError {
+	return &APIError{
+		Type:       "bad_request",
+		Message:    msg,
+		StatusCode: http.StatusBadRequest,
+	}
+}
+
 func NotFound(msg string) *APIError {
 	return &APIError{
 		Type:       "not_found",
@@ -24,6 +32,14 @@ func Unimplemented(msg string) *APIError {
 		Type:       "unimplemented",
 		Message:    msg,
 		StatusCode: http.StatusNotImplemented,
+	}
+}
+
+func Conflict(msg string) *APIError {
+	return &APIError{
+		Type:       "conflict",
+		Message:    msg,
+		StatusCode: http.StatusConflict,
 	}
 }
 

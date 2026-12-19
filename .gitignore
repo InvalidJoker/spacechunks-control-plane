@@ -3,3 +3,4 @@
 cmd/test/
 dev/clusterset_testdata.json
 pull-secret.yaml
+*.tar.zst

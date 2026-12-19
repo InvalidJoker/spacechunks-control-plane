@@ -13,11 +13,20 @@ services:
       SERVER_MON_PLAYER_CHECK_INTERVAL: 2m
       SERVER_MON_SERVICE_ACCOUNT_NAME: servermon
       SERVER_MON_IMAGE: ghcr.io/spacechunks/servermon:e64811d1a84190c50936f2eb5a7ce0ee0e3a0d98
+      SERVER_IMAGE_S3_BUCKET: images
+      SERVER_IMAGE_S3_REGION: us-east-1
+      SERVER_IMAGE_S3_ENDPOINT: http://s3:9000
+      SERVER_IMAGE_S3_ACCESS_KEY: chunks
+      SERVER_IMAGE_S3_SECRET_KEY: cloudcloud
+      SERVER_IMAGE_S3_USE_PATH_STYLE: "true"
     ports:
       - "8080:8080"
     networks:
     - default
     - kind
+    depends_on:
+      - db
+      - s3
 
   db:
     image: postgres:17-alpine
@@ -30,6 +39,13 @@ services:
     healthcheck:
       test: pg_isready -U app
       interval: 2s
+
+  s3:
+    image: johannesboyne/gofakes3:latest
+    entrypoint: ["/main"]
+    command: ["-backend", "memory", "-initialbucket", "images"]
+    ports:
+      - "9000:9000"
 
 networks:
   kind:

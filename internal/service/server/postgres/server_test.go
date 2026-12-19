@@ -232,5 +232,5 @@ func TestDeleteServer(t *testing.T) {
 	}
 
 	_, err = pg.ServerByID(ctx, expected.ID)
-	require.ErrorIs(t, err, pgx.ErrNoRows)
+	require.ErrorIs(t, err, server.ErrServerNotFound)
 }

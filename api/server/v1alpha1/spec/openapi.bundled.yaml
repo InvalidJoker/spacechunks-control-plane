@@ -124,6 +124,123 @@ paths:
           $ref: '#/components/responses/JobCreateResponse'
         '404':
           $ref: '#/components/responses/NotFoundError'
+  /server/v1alpha1/images:
+    post:
+      operationId: create_image
+      summary: Create an image
+      tags:
+        - images
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateImageRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateImageResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    get:
+      operationId: list_images
+      summary: List images
+      tags:
+        - images
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - images
+                properties:
+                  images:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Image'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /server/v1alpha1/images/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: get_image
+      summary: Get an image
+      tags:
+        - images
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetImageResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      operationId: delete_image
+      summary: Deletes an image
+      tags:
+        - images
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Image'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /server/v1alpha1/images/{id}/upload:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: upload_image
+      summary: Upload an image's contents
+      tags:
+        - images
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: zstd-compressed OCI artifact.
+      responses:
+        '201':
+          description: Created
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 components:
   schemas:
     JobState:
@@ -275,6 +392,53 @@ components:
       properties:
         server:
           $ref: '#/components/schemas/Server'
+    CreateImageRequest:
+      type: object
+      required:
+        - name
+        - labels
+      properties:
+        name:
+          type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+    CreateImageResponse:
+      type: object
+      required:
+        - image
+      properties:
+        image:
+          $ref: '#/components/schemas/Image'
+    GetImageResponse:
+      type: object
+      required:
+        - image
+      properties:
+        image:
+          $ref: '#/components/schemas/Image'
+    Image:
+      type: object
+      required:
+        - id
+        - name
+        - labels
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
   responses:
     JobCreateResponse:
       description: The requested resource does not exist.
@@ -289,6 +453,24 @@ components:
                 $ref: '#/components/schemas/Job'
     NotFoundError:
       description: The requested resource does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    BadRequestError:
+      description: The request is invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ConflictError:
+      description: The request conflicts with the current state of the resource.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalServerError:
+      description: An internal error occurred. If this keeps happening message support.
       content:
         application/json:
           schema:

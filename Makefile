@@ -58,6 +58,7 @@ stop-dev:
 start-dev:
 	@docker compose -f dev/docker-compose.yaml build
 	@docker compose -f dev/docker-compose.yaml up db -d
+	@docker compose -f dev/docker-compose.yaml up s3 -d
 	@dbmate --url postgres://app:secret@localhost:5432/server_service?sslmode=disable wait
 
 	# SERVER SERVICE DB INIT
