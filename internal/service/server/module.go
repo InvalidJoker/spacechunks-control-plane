@@ -12,6 +12,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/oras-project/oras-go/v3/registry/remote"
+	orasauth "github.com/oras-project/oras-go/v3/registry/remote/auth"
+	orascredentials "github.com/oras-project/oras-go/v3/registry/remote/credentials"
 	"github.com/riverqueue/river"
 	"github.com/spacechunks/control-plane/internal/queue"
 	endpointv1alpha1 "github.com/spacechunks/control-plane/internal/service/server/endpoint/v1alpha1"
@@ -39,6 +42,11 @@ type Config struct {
 	ImageS3AccessKey       string          `env:"IMAGE_S3_ACCESS_KEY"`
 	ImageS3SecretKey       string          `env:"IMAGE_S3_SECRET_KEY"`
 	ImageS3UsePathStyle    bool            `env:"IMAGE_S3_USE_PATH_STYLE"`
+	ImageRegistryURL       string          `env:"IMAGE_REGISTRY_URL,required"`
+	ImageRegistryInsecure  bool            `env:"IMAGE_REGISTRY_INSECURE"`
+	ImageRegistryUsername  string          `env:"IMAGE_REGISTRY_USERNAME"`
+	ImageRegistryPassword  string          `env:"IMAGE_REGISTRY_PASSWORD"`
+	MaxImageWorkers        int             `env:"MAX_IMAGE_WORKERS,required"`
 }
 
 var (
@@ -57,11 +65,48 @@ func Init(ctx context.Context, logger *slog.Logger, mux *http.ServeMux, cfg Conf
 		return fmt.Errorf("create pool: %w", err)
 	}
 
+	awsCfg, err := awsconfig.LoadDefaultConfig(ctx,
+		awsconfig.WithRegion(cfg.ImageS3Region),
+		awsconfig.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(
+			cfg.ImageS3AccessKey, cfg.ImageS3SecretKey, "",
+		)),
+	)
+	if err != nil {
+		return fmt.Errorf("load aws config: %w", err)
+	}
+
+	s3Client := s3.NewFromConfig(awsCfg, func(o *s3.Options) {
+		if cfg.ImageS3Endpoint != "" {
+			o.BaseEndpoint = aws.String(cfg.ImageS3Endpoint)
+		}
+		o.UsePathStyle = cfg.ImageS3UsePathStyle
+	})
+
+	imgRegistry, err := remote.NewRegistry(cfg.ImageRegistryURL)
+	if err != nil {
+		return fmt.Errorf("new registry: %w", err)
+	}
+
+	imgRegistry.PlainHTTP = cfg.ImageRegistryInsecure
+
+	if cfg.ImageRegistryUsername != "" {
+		imgRegistry.Client = &orasauth.Client{
+			Cache: orasauth.NewCache(),
+			CredentialFunc: orascredentials.StaticCredentialFunc(cfg.ImageRegistryURL, orascredentials.Credential{
+				Username: cfg.ImageRegistryUsername,
+				Password: cfg.ImageRegistryPassword,
+			}),
+		}
+	}
+
 	var (
 		pg = postgres.NewDB(logger.With("module", "server-postgres"), pool)
 		qs = map[string]river.QueueConfig{
 			"minigame_server_v1": {
 				MaxWorkers: cfg.MaxServerWorkers,
+			},
+			"image_v1": {
+				MaxWorkers: cfg.MaxImageWorkers,
 			},
 		}
 		workers = river.NewWorkers()
@@ -86,6 +131,14 @@ func Init(ctx context.Context, logger *slog.Logger, mux *http.ServeMux, cfg Conf
 			cfg.Namespace,
 			cfg.ImagePullSecretName,
 		)
+
+		pushImage = worker.NewPushImageWorker(
+			logger.With("component", "push-image-worker"),
+			pg,
+			s3Client,
+			cfg.ImageS3Bucket,
+			imgRegistry,
+		)
 	)
 
 	if err := river.AddWorkerSafely(workers, createMinigame); err != nil {
@@ -94,6 +147,10 @@ func Init(ctx context.Context, logger *slog.Logger, mux *http.ServeMux, cfg Conf
 
 	if err := river.AddWorkerSafely(workers, deleteMinigame); err != nil {
 		return fmt.Errorf("add delete server worker: %w", err)
+	}
+
+	if err := river.AddWorkerSafely(workers, pushImage); err != nil {
+		return fmt.Errorf("add push image worker: %w", err)
 	}
 
 	q, err = queue.NewRiverClient(logger.With("component", "server-river"), cfg.QueueConfig, pool, qs, workers)
@@ -108,23 +165,6 @@ func Init(ctx context.Context, logger *slog.Logger, mux *http.ServeMux, cfg Conf
 	if err := q.Migrate(ctx); err != nil {
 		return fmt.Errorf("migrate riverqueue: %w", err)
 	}
-
-	awsCfg, err := awsconfig.LoadDefaultConfig(ctx,
-		awsconfig.WithRegion(cfg.ImageS3Region),
-		awsconfig.WithCredentialsProvider(credentials.NewStaticCredentialsProvider(
-			cfg.ImageS3AccessKey, cfg.ImageS3SecretKey, "",
-		)),
-	)
-	if err != nil {
-		return fmt.Errorf("load aws config: %w", err)
-	}
-
-	s3Client := s3.NewFromConfig(awsCfg, func(o *s3.Options) {
-		if cfg.ImageS3Endpoint != "" {
-			o.BaseEndpoint = aws.String(cfg.ImageS3Endpoint)
-		}
-		o.UsePathStyle = cfg.ImageS3UsePathStyle
-	})
 
 	var (
 		serverService = server.NewService(
@@ -141,6 +181,7 @@ func Init(ctx context.Context, logger *slog.Logger, mux *http.ServeMux, cfg Conf
 			pg,
 			s3Client,
 			cfg.ImageS3Bucket,
+			q,
 		)
 
 		serverHandler = endpointv1alpha1.NewHandler(serverService, imgService)

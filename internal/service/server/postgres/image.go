@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/spacechunks/control-plane/internal/queue"
 	"github.com/spacechunks/control-plane/internal/service/server/image"
 	"github.com/spacechunks/control-plane/internal/service/server/postgres/query"
 )
@@ -24,7 +25,6 @@ func (db DB) CreateImage(ctx context.Context, args image.CreateImageDBArgs) (ima
 			ID:        args.ID,
 			Name:      args.Name,
 			Labels:    labels,
-			Uploaded:  false,
 			CreatedAt: args.CreatedAt,
 			UpdatedAt: args.UpdatedAt,
 		}); err != nil {
@@ -68,15 +68,45 @@ func (db DB) GetImage(ctx context.Context, id string) (image.Image, error) {
 	return img, nil
 }
 
-func (db DB) UpdateImage(ctx context.Context, args image.UpdateImageArgs) (image.Image, error) {
+func (db DB) UpdateImage(
+	ctx context.Context,
+	args image.UpdateImageArgs,
+	jobCfg *queue.JobInsertConfig,
+) (image.Image, error) {
 	var ret image.Image
 	if err := db.doTX(ctx, func(tx pgx.Tx, q *query.Queries) error {
-		if err := q.UpdateImage(ctx, query.UpdateImageParams{
-			ID:        args.ID,
-			Uploaded:  args.Uploaded,
-			UpdatedAt: args.UpdatedAt,
-		}); err != nil {
-			return fmt.Errorf("create image: %w", err)
+		old, err := q.ImageByID(ctx, args.ID)
+		if err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return image.ErrImageNotFound
+			}
+			return fmt.Errorf("image by id: %w", err)
+		}
+
+		update := query.UpdateImageParams{
+			ID:         args.ID,
+			UploadedAt: old.UploadedAt,
+			PushedAt:   old.PushedAt,
+			UpdatedAt:  args.UpdatedAt,
+		}
+
+		if args.UploadedAt != nil {
+			update.UploadedAt = args.UploadedAt
+		}
+
+		if args.PushedAt != nil {
+			update.PushedAt = args.PushedAt
+		}
+
+		if err := q.UpdateImage(ctx, update); err != nil {
+			return fmt.Errorf("update image: %w", err)
+		}
+
+		// FIXME: unit-of-work
+		if jobCfg != nil {
+			if _, err := jobCfg.Fn(ctx, tx, jobCfg.Args, jobCfg.InsertOpts); err != nil {
+				return fmt.Errorf("insert job: %w", err)
+			}
 		}
 
 		img, err := db.imageByID(ctx, q, args.ID)
@@ -109,11 +139,12 @@ func (db DB) imageByID(ctx context.Context, q *query.Queries, id string) (image.
 	}
 
 	return image.Image{
-		ID:        img.ID,
-		Name:      img.Name,
-		Labels:    labels,
-		Uploaded:  img.Uploaded,
-		CreatedAt: img.CreatedAt,
-		UpdatedAt: img.UpdatedAt,
+		ID:         img.ID,
+		Name:       img.Name,
+		Labels:     labels,
+		UploadedAt: img.UploadedAt,
+		PushedAt:   img.PushedAt,
+		CreatedAt:  img.CreatedAt,
+		UpdatedAt:  img.UpdatedAt,
 	}, nil
 }

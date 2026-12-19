@@ -15,3 +15,11 @@ type DeleteMinigameServer struct {
 func (DeleteMinigameServer) Kind() string {
 	return "delete_minigame_server"
 }
+
+type PushImage struct {
+	ImageID string `json:"image_id"`
+}
+
+func (PushImage) Kind() string {
+	return "push_image"
+}

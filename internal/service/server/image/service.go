@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/spacechunks/control-plane/internal/queue"
 )
 
 type CreateImageArgs struct {
@@ -29,14 +30,22 @@ type Backend struct {
 	imgRepo  Repository
 	s3Client *s3.Client
 	s3Bucket string
+	q        *queue.RiverClient
 }
 
-func NewService(logger *slog.Logger, imgRepo Repository, s3Client *s3.Client, s3Bucket string) *Backend {
+func NewService(
+	logger *slog.Logger,
+	imgRepo Repository,
+	s3Client *s3.Client,
+	s3Bucket string,
+	q *queue.RiverClient,
+) *Backend {
 	return &Backend{
 		logger:   logger,
 		imgRepo:  imgRepo,
 		s3Client: s3Client,
 		s3Bucket: s3Bucket,
+		q:        q,
 	}
 }
 
@@ -79,4 +88,3 @@ func (b Backend) ImageByID(ctx context.Context, id string) (Image, error) {
 
 	return img, nil
 }
-

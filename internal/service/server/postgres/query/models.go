@@ -111,12 +111,13 @@ type Cluster struct {
 }
 
 type Image struct {
-	ID        string
-	Name      string
-	Labels    []byte
-	Uploaded  bool
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID         string
+	Name       string
+	Labels     []byte
+	UploadedAt *time.Time
+	PushedAt   *time.Time
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 }
 
 type SchemaMigration struct {

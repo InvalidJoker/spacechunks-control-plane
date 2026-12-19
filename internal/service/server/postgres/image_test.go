@@ -64,14 +64,26 @@ func TestUpdateImage(t *testing.T) {
 		expected image.Image
 	}{
 		{
-			name: "update uploaded",
+			name: "update uploaded_at",
+			args: image.UpdateImageArgs{
+				ID:         fixture.Image().ID,
+				UploadedAt: &now,
+				UpdatedAt:  now,
+			},
+			expected: fixture.Image(func(i *image.Image) {
+				i.UploadedAt = &now
+				i.UpdatedAt = now
+			}),
+		},
+		{
+			name: "update pushed_at",
 			args: image.UpdateImageArgs{
 				ID:        fixture.Image().ID,
-				Uploaded:  true,
+				PushedAt:  &now,
 				UpdatedAt: now,
 			},
 			expected: fixture.Image(func(i *image.Image) {
-				i.Uploaded = true
+				i.PushedAt = &now
 				i.UpdatedAt = now
 			}),
 		},
@@ -86,7 +98,7 @@ func TestUpdateImage(t *testing.T) {
 
 			test.InsertImages(t, fixture.Image())
 
-			actual, err := pg.UpdateImage(ctx, tt.args)
+			actual, err := pg.UpdateImage(ctx, tt.args, nil)
 			require.NoError(t, err)
 
 			if d := cmp.Diff(tt.expected, actual); d != "" {

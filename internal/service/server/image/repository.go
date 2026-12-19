@@ -3,6 +3,8 @@ package image
 import (
 	"context"
 	"time"
+
+	"github.com/spacechunks/control-plane/internal/queue"
 )
 
 type CreateImageDBArgs struct {
@@ -14,9 +16,10 @@ type CreateImageDBArgs struct {
 }
 
 type UpdateImageArgs struct {
-	ID        string
-	Uploaded  bool
-	UpdatedAt time.Time
+	ID         string
+	UploadedAt *time.Time
+	PushedAt   *time.Time
+	UpdatedAt  time.Time
 }
 
 type Repository interface {
@@ -24,5 +27,5 @@ type Repository interface {
 	DeleteImage(ctx context.Context, id string) (Image, error)
 	ListImages(ctx context.Context) ([]Image, error)
 	GetImage(ctx context.Context, id string) (Image, error)
-	UpdateImage(ctx context.Context, args UpdateImageArgs) (Image, error)
+	UpdateImage(ctx context.Context, args UpdateImageArgs, jobCfg *queue.JobInsertConfig) (Image, error)
 }

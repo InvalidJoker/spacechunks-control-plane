@@ -66,7 +66,8 @@ CREATE TABLE public.image (
     id uuid NOT NULL,
     name character varying(256) DEFAULT ''::character varying NOT NULL,
     labels jsonb DEFAULT '{}'::jsonb NOT NULL,
-    uploaded boolean DEFAULT false NOT NULL,
+    uploaded_at timestamp with time zone,
+    pushed_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );

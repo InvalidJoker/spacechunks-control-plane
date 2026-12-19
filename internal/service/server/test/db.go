@@ -59,9 +59,9 @@ func InsertImages(t *testing.T, images ...image.Image) {
 		ctx = context.Background()
 		q   = `
 INSERT INTO image
-    (id, name, labels, uploaded, created_at, updated_at)
+    (id, name, labels, uploaded_at, pushed_at, created_at, updated_at)
 VALUES
-    ($1, $2, $3, $4, $5, $6);
+    ($1, $2, $3, $4, $5, $6, $7);
 `
 		conn = testdb.New(t)
 	)
@@ -76,7 +76,8 @@ VALUES
 			img.ID,
 			img.Name,
 			labels,
-			img.Uploaded,
+			img.UploadedAt,
+			img.PushedAt,
 			img.CreatedAt,
 			img.UpdatedAt,
 		)

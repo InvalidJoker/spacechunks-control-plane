@@ -64,16 +64,15 @@ func (q *Queries) BestCluster(ctx context.Context) (BestClusterRow, error) {
 const createImage = `-- name: CreateImage :exec
 
 INSERT INTO image
-    (id, name, labels, uploaded, created_at, updated_at)
+    (id, name, labels, created_at, updated_at)
 VALUES
-    ($1, $2, $3, $4, $5, $6)
+    ($1, $2, $3, $4, $5)
 `
 
 type CreateImageParams struct {
 	ID        string
 	Name      string
 	Labels    []byte
-	Uploaded  bool
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -81,15 +80,14 @@ type CreateImageParams struct {
 // IMAGE
 //
 //	INSERT INTO image
-//	    (id, name, labels, uploaded, created_at, updated_at)
+//	    (id, name, labels, created_at, updated_at)
 //	VALUES
-//	    ($1, $2, $3, $4, $5, $6)
+//	    ($1, $2, $3, $4, $5)
 func (q *Queries) CreateImage(ctx context.Context, arg CreateImageParams) error {
 	_, err := q.db.Exec(ctx, createImage,
 		arg.ID,
 		arg.Name,
 		arg.Labels,
-		arg.Uploaded,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -154,12 +152,12 @@ func (q *Queries) DeleteServer(ctx context.Context, id string) error {
 }
 
 const imageByID = `-- name: ImageByID :one
-SELECT id, name, labels, uploaded, created_at, updated_at FROM image WHERE id = $1
+SELECT id, name, labels, uploaded_at, pushed_at, created_at, updated_at FROM image WHERE id = $1
 `
 
 // ImageByID
 //
-//	SELECT id, name, labels, uploaded, created_at, updated_at FROM image WHERE id = $1
+//	SELECT id, name, labels, uploaded_at, pushed_at, created_at, updated_at FROM image WHERE id = $1
 func (q *Queries) ImageByID(ctx context.Context, id string) (Image, error) {
 	row := q.db.QueryRow(ctx, imageByID, id)
 	var i Image
@@ -167,7 +165,8 @@ func (q *Queries) ImageByID(ctx context.Context, id string) (Image, error) {
 		&i.ID,
 		&i.Name,
 		&i.Labels,
-		&i.Uploaded,
+		&i.UploadedAt,
+		&i.PushedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -223,25 +222,33 @@ func (q *Queries) ServerByID(ctx context.Context, id string) (ServerByIDRow, err
 
 const updateImage = `-- name: UpdateImage :exec
 UPDATE image SET
-    uploaded = $1,
-    updated_at = $2
-WHERE id = $3
+    uploaded_at = $1,
+    pushed_at = $2,
+    updated_at = $3
+WHERE id = $4
 `
 
 type UpdateImageParams struct {
-	Uploaded  bool
-	UpdatedAt time.Time
-	ID        string
+	UploadedAt *time.Time
+	PushedAt   *time.Time
+	UpdatedAt  time.Time
+	ID         string
 }
 
 // UpdateImage
 //
 //	UPDATE image SET
-//	    uploaded = $1,
-//	    updated_at = $2
-//	WHERE id = $3
+//	    uploaded_at = $1,
+//	    pushed_at = $2,
+//	    updated_at = $3
+//	WHERE id = $4
 func (q *Queries) UpdateImage(ctx context.Context, arg UpdateImageParams) error {
-	_, err := q.db.Exec(ctx, updateImage, arg.Uploaded, arg.UpdatedAt, arg.ID)
+	_, err := q.db.Exec(ctx, updateImage,
+		arg.UploadedAt,
+		arg.PushedAt,
+		arg.UpdatedAt,
+		arg.ID,
+	)
 	return err
 }
 

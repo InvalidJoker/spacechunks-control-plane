@@ -17,8 +17,13 @@ import (
 	smithyhttp "github.com/aws/smithy-go/transport/http"
 	"github.com/klauspost/compress/zstd"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
+	"github.com/riverqueue/river"
+	"github.com/spacechunks/control-plane/internal/queue"
+	"github.com/spacechunks/control-plane/internal/service/server/job"
 	"golang.org/x/sync/errgroup"
 )
+
+const imageJobQueue = "image_v1"
 
 const (
 	// maxUncompressed guards the decompression step against zip bombs.
@@ -78,10 +83,19 @@ func (b Backend) SaveImage(ctx context.Context, id string, r io.Reader) error {
 		return fmt.Errorf("wait: %w", err)
 	}
 
+	now := time.Now()
 	if _, err := b.imgRepo.UpdateImage(ctx, UpdateImageArgs{
-		ID:        id,
-		Uploaded:  true,
-		UpdatedAt: time.Now(),
+		ID:         id,
+		UploadedAt: &now,
+		UpdatedAt:  now,
+	}, &queue.JobInsertConfig{
+		InsertOpts: &river.InsertOpts{
+			Queue: imageJobQueue,
+		},
+		Args: job.PushImage{
+			ImageID: id,
+		},
+		Fn: b.q.InsertJobTX,
 	}); err != nil {
 		if delErr := b.deleteObject(ctx, key); delErr != nil {
 			b.logger.ErrorContext(ctx, "failed to clean up rejected image upload", "key", key, "err", delErr)
