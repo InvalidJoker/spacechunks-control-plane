@@ -23,10 +23,3 @@ components:
           type: string
         error:
           $ref: '#/components/schemas/Error'
-    JobReference:
-      type: object
-      required:
-        - id
-      properties:
-        id:
-          type: string

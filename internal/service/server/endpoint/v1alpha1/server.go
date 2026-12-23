@@ -37,7 +37,7 @@ func (s Handler) CreateServer(
 	}
 
 	return serverv1alpha1.CreateServer202JSONResponse{
-		Job: serverv1alpha1.JobReference{Id: j.ID},
+		Job: codec.JobToTransport(j),
 	}, nil
 }
 
@@ -51,7 +51,7 @@ func (s Handler) DeleteServer(ctx context.Context, req serverv1alpha1.DeleteServ
 	}
 
 	return serverv1alpha1.DeleteServer202JSONResponse{
-		Job: serverv1alpha1.JobReference{Id: j.ID},
+		Job: codec.JobToTransport(*j),
 	}, nil
 }
 

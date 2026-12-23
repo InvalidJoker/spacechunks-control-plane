@@ -9,4 +9,4 @@ components:
             required: [job]
             properties:
               job:
-                $ref: '#/components/schemas/JobReference'
+                $ref: '#/components/schemas/Job'

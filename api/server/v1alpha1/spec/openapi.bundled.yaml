@@ -312,13 +312,6 @@ components:
           type: string
         error:
           $ref: '#/components/schemas/Error'
-    JobReference:
-      type: object
-      required:
-        - id
-      properties:
-        id:
-          type: string
     Error:
       type: object
       required:
@@ -503,7 +496,7 @@ components:
               - job
             properties:
               job:
-                $ref: '#/components/schemas/JobReference'
+                $ref: '#/components/schemas/Job'
     NotFoundError:
       description: The requested resource does not exist.
       content:
