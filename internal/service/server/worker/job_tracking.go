@@ -4,27 +4,26 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"time"
 
 	"github.com/riverqueue/river/rivertype"
-	"github.com/spacechunks/control-plane/internal/service/server/server"
+	"github.com/spacechunks/control-plane/internal/service/job/job"
 )
 
 // jobTracker keeps the user facing job in sync with the river job processing it.
 type jobTracker struct {
 	logger     *slog.Logger
-	serverRepo server.Repository
+	jobService job.Service
 }
 
 // Errors are only logged, so a tracking failure doesn't block the actual work.
 func (t jobTracker) start(ctx context.Context, jobID string) {
-	t.update(ctx, jobID, server.JobStateRunning, nil)
+	t.update(ctx, jobID, job.JobStateRunning, nil)
 }
 
 // Does nothing if the river job will be retried.
 func (t jobTracker) finish(ctx context.Context, jobID string, attempt int, maxAttempts int, workErr error, failMsg string) {
 	if workErr == nil {
-		t.update(ctx, jobID, server.JobStateCompleted, nil)
+		t.update(ctx, jobID, job.JobStateCompleted, nil)
 		return
 	}
 
@@ -33,22 +32,21 @@ func (t jobTracker) finish(ctx context.Context, jobID string, attempt int, maxAt
 		return
 	}
 
-	t.update(ctx, jobID, server.JobStateFailed, &server.JobError{
+	t.update(ctx, jobID, job.JobStateFailed, &job.JobError{
 		Type:    "internal",
 		Message: failMsg,
 	})
 }
 
-func (t jobTracker) update(ctx context.Context, jobID string, state server.JobState, jobErr *server.JobError) {
+func (t jobTracker) update(ctx context.Context, jobID string, state job.JobState, jobErr *job.JobError) {
 	if jobID == "" {
 		return
 	}
 
-	if err := t.serverRepo.UpdateJob(ctx, server.UpdateJobDBArgs{
-		ID:        jobID,
-		State:     state,
-		Error:     jobErr,
-		UpdatedAt: time.Now(),
+	if err := t.jobService.UpdateJob(ctx, job.UpdateJobArgs{
+		ID:    jobID,
+		State: state,
+		Error: jobErr,
 	}); err != nil {
 		t.logger.ErrorContext(
 			ctx,

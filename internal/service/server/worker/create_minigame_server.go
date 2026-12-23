@@ -10,6 +10,7 @@ import (
 
 	"github.com/riverqueue/river"
 	"github.com/spacechunks/control-plane/internal/eventually"
+	jobsvc "github.com/spacechunks/control-plane/internal/service/job/job"
 	"github.com/spacechunks/control-plane/internal/service/server/job"
 	"github.com/spacechunks/control-plane/internal/service/server/kube"
 	"github.com/spacechunks/control-plane/internal/service/server/server"
@@ -20,6 +21,7 @@ type CreateMinigameServerWorker struct {
 	river.WorkerDefaults[job.CreateMinigameServer]
 	logger                       *slog.Logger
 	serverRepo                   server.Repository
+	jobService                   jobsvc.Service
 	logTailTimeout               time.Duration
 	podPollTimeout               time.Duration
 	clusterSet                   kube.ClusterSet
@@ -33,6 +35,7 @@ type CreateMinigameServerWorker struct {
 func NewCreateMinigameServerWorker(
 	logger *slog.Logger,
 	serverRepo server.Repository,
+	jobService jobsvc.Service,
 	logTailTimeout time.Duration,
 	podPollTimeout time.Duration,
 	clusterSet kube.ClusterSet,
@@ -45,6 +48,7 @@ func NewCreateMinigameServerWorker(
 	return &CreateMinigameServerWorker{
 		logger:                       logger,
 		serverRepo:                   serverRepo,
+		jobService:                   jobService,
 		logTailTimeout:               logTailTimeout,
 		podPollTimeout:               podPollTimeout,
 		clusterSet:                   clusterSet,
@@ -57,7 +61,7 @@ func NewCreateMinigameServerWorker(
 }
 
 func (w CreateMinigameServerWorker) Work(ctx context.Context, riverJob *river.Job[job.CreateMinigameServer]) error {
-	tracker := jobTracker{logger: w.logger, serverRepo: w.serverRepo}
+	tracker := jobTracker{logger: w.logger, jobService: w.jobService}
 	tracker.start(ctx, riverJob.Args.JobID)
 
 	err := w.doWork(ctx, riverJob)

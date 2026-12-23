@@ -28,3 +28,31 @@ sql:
             nullable: true
             go_type:
               type: '*string'
+  - engine: postgresql
+    queries: internal/service/job/postgres/query.sql
+    schema: internal/service/job/postgres/schema.sql
+    gen:
+      go:
+        emit_sql_as_comment: true
+        package: query
+        out: internal/service/job/postgres/query
+        sql_package: pgx/v5
+        overrides:
+          - db_type: uuid
+            nullable: true
+            go_type:
+              type: '*string'
+          - db_type: uuid
+            go_type:
+              type: string
+          - db_type: "pg_catalog.timestamptz"
+            nullable: true
+            go_type:
+              type: "*time.Time"
+          - db_type: "pg_catalog.timestamptz"
+            go_type:
+              type: "time.Time"
+          - db_type: text
+            nullable: true
+            go_type:
+              type: '*string'

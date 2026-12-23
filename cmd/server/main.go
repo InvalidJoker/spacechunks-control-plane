@@ -11,10 +11,12 @@ import (
 	"time"
 
 	"github.com/caarlos0/env/v11"
+	"github.com/spacechunks/control-plane/internal/service/job"
 	"github.com/spacechunks/control-plane/internal/service/server"
 )
 
 type config struct {
+	JobConfig    job.Config    `envPrefix:"JOB_"`
 	ServerConfig server.Config `envPrefix:"SERVER_"`
 }
 
@@ -34,7 +36,12 @@ func main() {
 
 	// service inits
 
-	if err := server.Init(ctx, logger, mux, cfg.ServerConfig); err != nil {
+	jobService, err := job.Init(ctx, logger, mux, cfg.JobConfig)
+	if err != nil {
+		die(logger, "failed to initialize job service", err)
+	}
+
+	if err := server.Init(ctx, logger, mux, jobService, cfg.ServerConfig); err != nil {
 		die(logger, "failed to initialize server service", err)
 	}
 

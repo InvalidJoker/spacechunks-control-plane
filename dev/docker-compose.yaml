@@ -4,6 +4,7 @@ services:
       context: ../
       dockerfile: build/control-plane.dockerfile
     environment:
+      JOB_DB_URL: postgres://app:secret@db:5432/job_service?sslmode=disable
       SERVER_DB_URL: postgres://app:secret@db:5432/server_service?sslmode=disable
       SERVER_NAMESPACE: default
       SERVER_CLUSTERS: ${SERVER_CLUSTERS}

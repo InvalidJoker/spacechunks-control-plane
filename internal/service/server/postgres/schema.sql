@@ -16,18 +16,6 @@ SET client_min_messages = warning;
 SET row_security = off;
 
 --
--- Name: job_state; Type: TYPE; Schema: public; Owner: -
---
-
-CREATE TYPE public.job_state AS ENUM (
-    'PENDING',
-    'RUNNING',
-    'COMPLETED',
-    'FAILED'
-);
-
-
---
 -- Name: server_state; Type: TYPE; Schema: public; Owner: -
 --
 
@@ -86,21 +74,6 @@ CREATE TABLE public.image (
 
 
 --
--- Name: job; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.job (
-    id uuid NOT NULL,
-    project_id uuid NOT NULL,
-    resource_id uuid NOT NULL,
-    state public.job_state DEFAULT 'PENDING'::public.job_state NOT NULL,
-    error jsonb,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
-);
-
-
---
 -- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -145,14 +118,6 @@ ALTER TABLE ONLY public.image
 
 
 --
--- Name: job job_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.job
-    ADD CONSTRAINT job_pkey PRIMARY KEY (id);
-
-
---
 -- Name: schema_migrations schema_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -189,5 +154,4 @@ ALTER TABLE ONLY public.server
 
 INSERT INTO public.schema_migrations (version) VALUES
     ('20261031125720'),
-    ('20261129114953'),
     ('20261219125801');

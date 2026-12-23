@@ -1,5 +1,5 @@
 paths:
-  /server/v1alpha1/projects/{projectId}/jobs/{jobId}:
+  /job/v1alpha1/projects/{projectId}/jobs/{jobId}:
     parameters:
       - name: projectId
         in: path

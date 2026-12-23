@@ -14,6 +14,10 @@ dbgen-server: MIGRATIONS_DIR = ./internal/service/server/postgres/migrations
 dbgen-server: SCHEMA_FILE = ./internal/service/server/postgres/schema.sql
 dbgen-server: dbschema sqlc
 
+dbgen-job: MIGRATIONS_DIR = ./internal/service/job/postgres/migrations
+dbgen-job: SCHEMA_FILE = ./internal/service/job/postgres/schema.sql
+dbgen-job: dbschema sqlc
+
 .PHONY: sqlc
 sqlc:
 	@sqlc generate
@@ -23,6 +27,11 @@ dbschema: export DATABASE_URL := $(DATABASE_URL)
 dbschema:
 	$(call start_db)
 	@docker stop testdb
+
+.PHONY: job-api
+job-api: FILE = ./api/job/v1alpha1/oapi-merge.yaml
+job-api: api-spec
+	$(MAKE) oapi-codegen OAPI_GEN_FILE=./api/job/v1alpha1/oapi-gen.yaml  OAPI_SPEC=./api/job/v1alpha1/spec/openapi.bundled.yaml
 
 .PHONY: server-api
 server-api: FILE = ./api/server/v1alpha1/oapi-merge.yaml
@@ -55,6 +64,9 @@ start-dev:
 	@docker compose -f dev/docker-compose.yaml up db -d
 	@docker compose -f dev/docker-compose.yaml up s3 -d
 	@dbmate --url postgres://app:secret@localhost:5432/server_service?sslmode=disable wait
+
+	# JOB SERVICE DB INIT
+	@docker compose -f dev/docker-compose.yaml exec -T db psql -U app -d postgres -c 'CREATE DATABASE job_service'
 
 	# SERVER SERVICE DB INIT
 	@docker compose -f dev/docker-compose.yaml exec -T db psql -U app -d postgres -c 'CREATE DATABASE server_service'

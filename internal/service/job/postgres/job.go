@@ -8,14 +8,14 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/spacechunks/control-plane/internal/service/server/postgres/query"
-	"github.com/spacechunks/control-plane/internal/service/server/server"
+	"github.com/spacechunks/control-plane/internal/service/job/job"
+	"github.com/spacechunks/control-plane/internal/service/job/postgres/query"
 )
 
-func (db DB) JobByID(ctx context.Context, projectID string, id string) (server.Job, error) {
+func (db DB) JobByID(ctx context.Context, projectID string, id string) (job.Job, error) {
 	release, q, err := db.queries(ctx)
 	if err != nil {
-		return server.Job{}, fmt.Errorf("queries: %w", err)
+		return job.Job{}, fmt.Errorf("queries: %w", err)
 	}
 	defer release()
 
@@ -25,15 +25,15 @@ func (db DB) JobByID(ctx context.Context, projectID string, id string) (server.J
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return server.Job{}, server.ErrJobNotFound
+			return job.Job{}, job.ErrJobNotFound
 		}
-		return server.Job{}, fmt.Errorf("get: %w", err)
+		return job.Job{}, fmt.Errorf("get: %w", err)
 	}
 
 	return toDomainJob(row)
 }
 
-func (db DB) UpdateJob(ctx context.Context, args server.UpdateJobDBArgs) error {
+func (db DB) UpdateJob(ctx context.Context, args job.UpdateJobDBArgs) error {
 	release, q, err := db.queries(ctx)
 	if err != nil {
 		return fmt.Errorf("queries: %w", err)
@@ -56,13 +56,19 @@ func (db DB) UpdateJob(ctx context.Context, args server.UpdateJobDBArgs) error {
 	}
 
 	if n == 0 {
-		return server.ErrJobNotFound
+		return job.ErrJobNotFound
 	}
 
 	return nil
 }
 
-func createJob(ctx context.Context, q *query.Queries, j server.Job) error {
+func (db DB) CreateJob(ctx context.Context, j job.Job) error {
+	release, q, err := db.queries(ctx)
+	if err != nil {
+		return fmt.Errorf("queries: %w", err)
+	}
+	defer release()
+
 	jobErr, err := marshalJobError(j.Error)
 	if err != nil {
 		return err
@@ -77,33 +83,33 @@ func createJob(ctx context.Context, q *query.Queries, j server.Job) error {
 		CreatedAt:  j.CreatedAt,
 		UpdatedAt:  j.UpdatedAt,
 	}); err != nil {
-		return fmt.Errorf("create job: %w", err)
+		return fmt.Errorf("create: %w", err)
 	}
 
 	return nil
 }
 
-func toDomainJob(row query.Job) (server.Job, error) {
-	ret := server.Job{
+func toDomainJob(row query.Job) (job.Job, error) {
+	ret := job.Job{
 		ID:         row.ID,
 		ProjectID:  row.ProjectID,
 		ResourceID: row.ResourceID,
-		State:      server.JobState(strings.ToLower(string(row.State))),
+		State:      job.JobState(strings.ToLower(string(row.State))),
 		CreatedAt:  row.CreatedAt.UTC(),
 		UpdatedAt:  row.UpdatedAt.UTC(),
 	}
 
 	if row.Error != nil {
-		ret.Error = &server.JobError{}
+		ret.Error = &job.JobError{}
 		if err := json.Unmarshal(row.Error, ret.Error); err != nil {
-			return server.Job{}, fmt.Errorf("unmarshal error: %w", err)
+			return job.Job{}, fmt.Errorf("unmarshal error: %w", err)
 		}
 	}
 
 	return ret, nil
 }
 
-func marshalJobError(jobErr *server.JobError) ([]byte, error) {
+func marshalJobError(jobErr *job.JobError) ([]byte, error) {
 	if jobErr == nil {
 		return nil, nil
 	}

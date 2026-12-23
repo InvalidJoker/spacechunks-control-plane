@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/riverqueue/river"
+	jobsvc "github.com/spacechunks/control-plane/internal/service/job/job"
 	"github.com/spacechunks/control-plane/internal/service/server/job"
 	"github.com/spacechunks/control-plane/internal/service/server/kube"
 	"github.com/spacechunks/control-plane/internal/service/server/server"
@@ -17,6 +18,7 @@ type DeleteMinigameServerWorker struct {
 	river.WorkerDefaults[job.DeleteMinigameServer]
 	logger              *slog.Logger
 	serverRepo          server.Repository
+	jobService          jobsvc.Service
 	clusterSet          kube.ClusterSet
 	namespace           string
 	imagePullSecretName string
@@ -25,6 +27,7 @@ type DeleteMinigameServerWorker struct {
 func NewDeleteMinigameServerWorker(
 	logger *slog.Logger,
 	serverRepo server.Repository,
+	jobService jobsvc.Service,
 	clusterSet kube.ClusterSet,
 	namespace string,
 	imagePullSecretName string,
@@ -32,6 +35,7 @@ func NewDeleteMinigameServerWorker(
 	return &DeleteMinigameServerWorker{
 		logger:              logger,
 		serverRepo:          serverRepo,
+		jobService:          jobService,
 		clusterSet:          clusterSet,
 		namespace:           namespace,
 		imagePullSecretName: imagePullSecretName,
@@ -39,7 +43,7 @@ func NewDeleteMinigameServerWorker(
 }
 
 func (w DeleteMinigameServerWorker) Work(ctx context.Context, riverJob *river.Job[job.DeleteMinigameServer]) error {
-	tracker := jobTracker{logger: w.logger, serverRepo: w.serverRepo}
+	tracker := jobTracker{logger: w.logger, jobService: w.jobService}
 	tracker.start(ctx, riverJob.Args.JobID)
 
 	err := w.doWork(ctx, riverJob)

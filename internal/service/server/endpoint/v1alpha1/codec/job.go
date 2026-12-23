@@ -2,10 +2,10 @@ package codec
 
 import (
 	serverv1alpha1 "github.com/spacechunks/control-plane/api/server/v1alpha1"
-	"github.com/spacechunks/control-plane/internal/service/server/server"
+	"github.com/spacechunks/control-plane/internal/service/job/job"
 )
 
-func JobToTransport(j server.Job) serverv1alpha1.Job {
+func JobToTransport(j job.Job) serverv1alpha1.Job {
 	ret := serverv1alpha1.Job{
 		Id:         j.ID,
 		ResourceId: j.ResourceID,

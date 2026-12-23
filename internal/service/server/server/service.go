@@ -9,6 +9,7 @@ import (
 
 	"github.com/riverqueue/river"
 	"github.com/spacechunks/control-plane/internal/queue"
+	jobsvc "github.com/spacechunks/control-plane/internal/service/job/job"
 	"github.com/spacechunks/control-plane/internal/service/server/job"
 	"github.com/spacechunks/control-plane/internal/service/server/kube"
 )
@@ -29,10 +30,9 @@ type DeleteMinigameServerArgs struct {
 }
 
 type Service interface {
-	CreateMinigameServer(ctx context.Context, args CreateMinigameServerArgs) (Server, Job, error)
-	DeleteMinigameServer(ctx context.Context, args DeleteMinigameServerArgs) (Server, *Job, error)
+	CreateMinigameServer(ctx context.Context, args CreateMinigameServerArgs) (Server, jobsvc.Job, error)
+	DeleteMinigameServer(ctx context.Context, args DeleteMinigameServerArgs) (Server, *jobsvc.Job, error)
 	ServerByID(ctx context.Context, id string) (Server, error)
-	JobByID(ctx context.Context, projectID string, id string) (Job, error)
 }
 
 type Backend struct {
@@ -42,6 +42,7 @@ type Backend struct {
 	clusterSet  kube.ClusterSet
 	namespace   string
 	q           *queue.RiverClient
+	jobService  jobsvc.Service
 }
 
 func NewService(
@@ -51,6 +52,7 @@ func NewService(
 	clusterSet kube.ClusterSet,
 	namespace string,
 	q *queue.RiverClient,
+	jobService jobsvc.Service,
 ) *Backend {
 	return &Backend{
 		logger:      logger,
@@ -59,19 +61,26 @@ func NewService(
 		clusterSet:  clusterSet,
 		namespace:   namespace,
 		q:           q,
+		jobService:  jobService,
 	}
 }
 
-func (s Backend) CreateMinigameServer(ctx context.Context, args CreateMinigameServerArgs) (Server, Job, error) {
+func (s Backend) CreateMinigameServer(ctx context.Context, args CreateMinigameServerArgs) (Server, jobsvc.Job, error) {
 	cluster, err := s.clusterRepo.BestCluster(ctx)
 	if err != nil {
-		return Server{}, Job{}, fmt.Errorf("best cluster: %w", err)
+		return Server{}, jobsvc.Job{}, fmt.Errorf("best cluster: %w", err)
 	}
 
-	var (
-		serverID = uuid.NewV7().String()
-		j        = newJob(args.ProjectID, serverID)
-	)
+	serverID := uuid.NewV7().String()
+
+	// has to exist before the river job does, because the worker updates its state.
+	j, err := s.jobService.CreateJob(ctx, jobsvc.CreateJobArgs{
+		ProjectID:  args.ProjectID,
+		ResourceID: serverID,
+	})
+	if err != nil {
+		return Server{}, jobsvc.Job{}, fmt.Errorf("create job: %w", err)
+	}
 
 	dbArgs := CreateServerDBArgs{
 		ID:        serverID,
@@ -83,7 +92,6 @@ func (s Backend) CreateMinigameServer(ctx context.Context, args CreateMinigameSe
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),
 		ImageURL:  args.Image,
-		Job:       &j,
 	}
 
 	server, err := s.serverRepo.CreateServer(ctx, dbArgs, &queue.JobInsertConfig{
@@ -97,30 +105,38 @@ func (s Backend) CreateMinigameServer(ctx context.Context, args CreateMinigameSe
 		Fn: s.q.InsertJobTX,
 	})
 	if err != nil {
-		return Server{}, Job{}, fmt.Errorf("create: %w", err)
+		s.failJob(ctx, j.ID, "server creation failed")
+		return Server{}, jobsvc.Job{}, fmt.Errorf("create: %w", err)
 	}
 
 	return server, j, nil
 }
 
-func (s Backend) DeleteMinigameServer(ctx context.Context, args DeleteMinigameServerArgs) (Server, *Job, error) {
-	var j *Job
-	if args.ProjectID != "" {
-		j = new(newJob(args.ProjectID, args.ID))
-	}
+func (s Backend) DeleteMinigameServer(ctx context.Context, args DeleteMinigameServerArgs) (Server, *jobsvc.Job, error) {
+	var (
+		j       *jobsvc.Job
+		jobArgs = job.DeleteMinigameServer{
+			ServerID: args.ID,
+		}
+	)
 
-	jobArgs := job.DeleteMinigameServer{
-		ServerID: args.ID,
-	}
-	if j != nil {
-		jobArgs.JobID = j.ID
+	if args.ProjectID != "" {
+		// has to exist before the river job does, because the worker updates its state.
+		created, err := s.jobService.CreateJob(ctx, jobsvc.CreateJobArgs{
+			ProjectID:  args.ProjectID,
+			ResourceID: args.ID,
+		})
+		if err != nil {
+			return Server{}, nil, fmt.Errorf("create job: %w", err)
+		}
+		j = &created
+		jobArgs.JobID = created.ID
 	}
 
 	serv, err := s.serverRepo.UpdateServer(ctx, UpdateServerDBArgs{
 		ID:        args.ID,
 		State:     new(ServerStateDeleting),
 		UpdatedAt: time.Now(),
-		Job:       j,
 	}, &queue.JobInsertConfig{
 		InsertOpts: &river.InsertOpts{
 			Queue: "minigame_server_v1",
@@ -129,6 +145,9 @@ func (s Backend) DeleteMinigameServer(ctx context.Context, args DeleteMinigameSe
 		Fn:   s.q.InsertJobTX,
 	})
 	if err != nil {
+		if j != nil {
+			s.failJob(ctx, j.ID, "server deletion failed")
+		}
 		return Server{}, nil, err
 	}
 
@@ -139,18 +158,20 @@ func (s Backend) ServerByID(ctx context.Context, id string) (Server, error) {
 	return s.serverRepo.ServerByID(ctx, id)
 }
 
-func (s Backend) JobByID(ctx context.Context, projectID string, id string) (Job, error) {
-	return s.serverRepo.JobByID(ctx, projectID, id)
-}
+// failJob marks the job as failed if the operation it tracks could not be enqueued.
+func (s Backend) failJob(ctx context.Context, jobID string, msg string) {
+	// the request context might be the reason for the failure
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
 
-func newJob(projectID string, resourceID string) Job {
-	now := time.Now()
-	return Job{
-		ID:         uuid.NewV7().String(),
-		ProjectID:  projectID,
-		ResourceID: resourceID,
-		State:      JobStatePending,
-		CreatedAt:  now,
-		UpdatedAt:  now,
+	if err := s.jobService.UpdateJob(ctx, jobsvc.UpdateJobArgs{
+		ID:    jobID,
+		State: jobsvc.JobStateFailed,
+		Error: &jobsvc.JobError{
+			Type:    "internal",
+			Message: msg,
+		},
+	}); err != nil {
+		s.logger.ErrorContext(ctx, "error updating job state", "job_id", jobID, "err", err)
 	}
 }

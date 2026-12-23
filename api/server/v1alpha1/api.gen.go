@@ -277,9 +277,6 @@ type ServerInterface interface {
 	// UploadImage Upload an image's contents
 	// (POST /server/v1alpha1/images/{id}/upload)
 	UploadImage(w http.ResponseWriter, r *http.Request, id string)
-	// GetJob Get a job
-	// (GET /server/v1alpha1/projects/{projectId}/jobs/{jobId})
-	GetJob(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, jobId openapi_types.UUID)
 	// ListServers List servers
 	// (GET /server/v1alpha1/projects/{projectId}/servers)
 	ListServers(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID)
@@ -443,41 +440,6 @@ func (siw *ServerInterfaceWrapper) UploadImage(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UploadImage(w, r, id)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetJob operation middleware
-func (siw *ServerInterfaceWrapper) GetJob(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "projectId" -------------
-	var projectId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "projectId", r.PathValue("projectId"), &projectId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "projectId", Err: err})
-		return
-	}
-
-	// ------------- Path parameter "jobId" -------------
-	var jobId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "jobId", r.PathValue("jobId"), &jobId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "jobId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetJob(w, r, projectId, jobId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -766,7 +728,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/flavors", wrapper.ListFlavors)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/flavors/{id}", wrapper.GetFlavors)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/projects/{projectId}/jobs/{jobId}", wrapper.GetJob)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/projects/{projectId}/servers", wrapper.ListServers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/server/v1alpha1/projects/{projectId}/servers", wrapper.CreateServer)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/server/v1alpha1/projects/{projectId}/servers/{id}", wrapper.DeleteServer)
@@ -1109,46 +1070,6 @@ func (response UploadImage500JSONResponse) VisitUploadImageResponse(w http.Respo
 	return err
 }
 
-type GetJobRequestObject struct {
-	ProjectId openapi_types.UUID `json:"projectId"`
-	JobId     openapi_types.UUID `json:"jobId"`
-}
-
-type GetJobResponseObject interface {
-	VisitGetJobResponse(w http.ResponseWriter) error
-}
-
-type GetJob200JSONResponse struct {
-	// Job Async op
-	Job Job `json:"job"`
-}
-
-func (response GetJob200JSONResponse) VisitGetJobResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetJob404JSONResponse struct{ NotFoundErrorJSONResponse }
-
-func (response GetJob404JSONResponse) VisitGetJobResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type ListServersRequestObject struct {
 	ProjectId openapi_types.UUID `json:"projectId"`
 }
@@ -1317,9 +1238,6 @@ type StrictServerInterface interface {
 	// UploadImage Upload an image's contents
 	// (POST /server/v1alpha1/images/{id}/upload)
 	UploadImage(ctx context.Context, request UploadImageRequestObject) (UploadImageResponseObject, error)
-	// GetJob Get a job
-	// (GET /server/v1alpha1/projects/{projectId}/jobs/{jobId})
-	GetJob(ctx context.Context, request GetJobRequestObject) (GetJobResponseObject, error)
 	// ListServers List servers
 	// (GET /server/v1alpha1/projects/{projectId}/servers)
 	ListServers(ctx context.Context, request ListServersRequestObject) (ListServersResponseObject, error)
@@ -1566,33 +1484,6 @@ func (sh *strictHandler) UploadImage(w http.ResponseWriter, r *http.Request, id 
 	}
 }
 
-// GetJob operation middleware
-func (sh *strictHandler) GetJob(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID, jobId openapi_types.UUID) {
-	var request GetJobRequestObject
-
-	request.ProjectId = projectId
-	request.JobId = jobId
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetJob(ctx, request.(GetJobRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetJob")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetJobResponseObject); ok {
-		if err := validResponse.VisitGetJobResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // ListServers operation middleware
 func (sh *strictHandler) ListServers(w http.ResponseWriter, r *http.Request, projectId openapi_types.UUID) {
 	var request ListServersRequestObject
@@ -1745,32 +1636,31 @@ func (sh *strictHandler) UpdateServer(w http.ResponseWriter, r *http.Request, pr
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

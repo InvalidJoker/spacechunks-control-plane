@@ -1,0 +1,110 @@
+openapi: 3.1.0
+info:
+  title: Job API
+  version: v1alpha1
+paths:
+  /job/v1alpha1/projects/{projectId}/jobs/{jobId}:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: get_job
+      summary: Get a job
+      tags:
+        - jobs
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - job
+                properties:
+                  job:
+                    $ref: '#/components/schemas/Job'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+components:
+  schemas:
+    Error:
+      type: object
+      required:
+        - type
+        - message
+      properties:
+        type:
+          type: string
+          description: Machine-readable error type, e.g. "validation_error".
+        message:
+          type: string
+    JobState:
+      type: string
+      enum:
+        - pending
+        - running
+        - completed
+        - failed
+    Job:
+      type: object
+      description: Async op
+      required:
+        - id
+        - state
+        - resourceId
+      properties:
+        id:
+          type: string
+        state:
+          $ref: '#/components/schemas/JobState'
+        resourceId:
+          type: string
+        error:
+          $ref: '#/components/schemas/Error'
+  responses:
+    NotFoundError:
+      description: The requested resource does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    BadRequestError:
+      description: The request is invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ConflictError:
+      description: The request conflicts with the current state of the resource.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalServerError:
+      description: An internal error occurred. If this keeps happening message support.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    JobCreateResponse:
+      description: The job tracking the requested operation.
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - job
+            properties:
+              job:
+                $ref: '#/components/schemas/Job'
