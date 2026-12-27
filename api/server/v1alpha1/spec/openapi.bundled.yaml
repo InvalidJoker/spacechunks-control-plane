@@ -45,12 +45,12 @@ paths:
                 $ref: '#/components/schemas/Flavor'
         '404':
           $ref: '#/components/responses/NotFoundError'
-  /server/v1alpha1/servers:
+  /server/v1alpha1/minigame-servers:
     get:
-      operationId: list_servers
-      summary: List servers
+      operationId: list_minigame_servers
+      summary: List minigame servers
       tags:
-        - servers
+        - Minigame servers
       responses:
         '200':
           description: OK
@@ -59,27 +59,27 @@ paths:
               schema:
                 type: object
                 required:
-                  - servers
+                  - minigameServers
                 properties:
-                  servers:
+                  minigameServers:
                     type: array
                     items:
-                      $ref: '#/components/schemas/Server'
+                      $ref: '#/components/schemas/MinigameServer'
     post:
-      operationId: create_server
-      summary: Create a server
+      operationId: create_minigame_server
+      summary: Create a minigame server
       tags:
-        - servers
+        - Minigame servers
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateServerRequest'
+              $ref: '#/components/schemas/CreateMinigameServerRequest'
       responses:
         '202':
           $ref: '#/components/responses/JobCreateResponse'
-  /server/v1alpha1/servers/{id}:
+  /server/v1alpha1/minigame-servers/{id}:
     parameters:
       - name: id
         in: path
@@ -87,38 +87,24 @@ paths:
         schema:
           type: string
     get:
-      operationId: get_server
-      summary: Get a server
+      operationId: get_minigame_server
+      summary: Get a minigame server
       tags:
-        - servers
+        - Minigame servers
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GetServerResponse'
+                $ref: '#/components/schemas/GetMinigameServerResponse'
         '404':
           $ref: '#/components/responses/NotFoundError'
-    patch:
-      operationId: update_server
-      summary: Update a server
-      tags:
-        - servers
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateServerRequest'
-      responses:
-        '202':
-          $ref: '#/components/responses/JobCreateResponse'
     delete:
-      operationId: delete_server
-      summary: Delete a server. The root volume is retained and not deleted with the server.
+      operationId: delete_minigame_server
+      summary: Delete a minigame server
       tags:
-        - servers
+        - Minigame servers
       responses:
         '202':
           $ref: '#/components/responses/JobCreateResponse'
@@ -307,42 +293,15 @@ components:
           format: float
         arch:
           $ref: '#/components/schemas/FlavorArch'
-    ServerType:
-      type: string
-      enum:
-        - ephemeral
-        - persistent
-        - minigame
-    ServerState:
-      type: string
-      enum:
-        - pending
-        - creating
-        - running
-        - updating
-        - deleting
-        - error
-    ServerNetwork:
+    MinigameServer:
       type: object
       required:
-        - address
-        - port
-      properties:
-        address:
-          type: string
-        port:
-          type: integer
-    Server:
-      type: object
-      required:
-        - type
         - id
         - name
         - state
         - flavorId
+        - imageId
       properties:
-        type:
-          $ref: '#/components/schemas/ServerType'
         id:
           type: string
         name:
@@ -351,47 +310,43 @@ components:
           $ref: '#/components/schemas/ServerState'
         flavorId:
           type: string
+        imageId:
+          type: string
         network:
           $ref: '#/components/schemas/ServerNetwork'
         labels:
           type: object
           additionalProperties:
             type: string
-    CreateServerRequest:
+    CreateMinigameServerRequest:
       type: object
       required:
         - type
         - name
         - flavorId
+        - imageId
       properties:
         type:
-          $ref: '#/components/schemas/ServerType'
+          type: string
+          enum:
+            - minigame
         name:
           type: string
         flavorId:
+          type: string
+        imageId:
           type: string
         labels:
           type: object
           additionalProperties:
             type: string
-    UpdateServerRequest:
-      type: object
-      properties:
-        name:
-          type: string
-        flavorId:
-          type: string
-        labels:
-          type: object
-          additionalProperties:
-            type: string
-    GetServerResponse:
+    GetMinigameServerResponse:
       type: object
       required:
-        - server
+        - minigameServer
       properties:
-        server:
-          $ref: '#/components/schemas/Server'
+        minigameServer:
+          $ref: '#/components/schemas/MinigameServer'
     CreateImageRequest:
       type: object
       required:
@@ -439,6 +394,25 @@ components:
           type: string
         updatedAt:
           type: string
+    ServerState:
+      type: string
+      enum:
+        - pending
+        - creating
+        - running
+        - updating
+        - deleting
+        - error
+    ServerNetwork:
+      type: object
+      required:
+        - address
+        - port
+      properties:
+        address:
+          type: string
+        port:
+          type: integer
   responses:
     JobCreateResponse:
       description: The requested resource does not exist.

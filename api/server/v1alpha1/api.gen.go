@@ -23,6 +23,21 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for CreateMinigameServerRequestType.
+const (
+	Minigame CreateMinigameServerRequestType = "minigame"
+)
+
+// Valid indicates whether the value is a known member of the CreateMinigameServerRequestType enum.
+func (e CreateMinigameServerRequestType) Valid() bool {
+	switch e {
+	case Minigame:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FlavorArch.
 const (
 	Amd64 FlavorArch = "amd64"
@@ -95,27 +110,6 @@ func (e ServerState) Valid() bool {
 	}
 }
 
-// Defines values for ServerType.
-const (
-	Ephemeral  ServerType = "ephemeral"
-	Minigame   ServerType = "minigame"
-	Persistent ServerType = "persistent"
-)
-
-// Valid indicates whether the value is a known member of the ServerType enum.
-func (e ServerType) Valid() bool {
-	switch e {
-	case Ephemeral:
-		return true
-	case Minigame:
-		return true
-	case Persistent:
-		return true
-	default:
-		return false
-	}
-}
-
 // CreateImageRequest defines model for CreateImageRequest.
 type CreateImageRequest struct {
 	Labels map[string]string `json:"labels"`
@@ -127,13 +121,17 @@ type CreateImageResponse struct {
 	Image Image `json:"image"`
 }
 
-// CreateServerRequest defines model for CreateServerRequest.
-type CreateServerRequest struct {
-	FlavorId string             `json:"flavorId"`
-	Labels   *map[string]string `json:"labels,omitempty"`
-	Name     string             `json:"name"`
-	Type     ServerType         `json:"type"`
+// CreateMinigameServerRequest defines model for CreateMinigameServerRequest.
+type CreateMinigameServerRequest struct {
+	FlavorId string                          `json:"flavorId"`
+	ImageId  string                          `json:"imageId"`
+	Labels   *map[string]string              `json:"labels,omitempty"`
+	Name     string                          `json:"name"`
+	Type     CreateMinigameServerRequestType `json:"type"`
 }
+
+// CreateMinigameServerRequestType defines model for CreateMinigameServerRequest.Type.
+type CreateMinigameServerRequestType string
 
 // Error defines model for Error.
 type Error struct {
@@ -163,9 +161,9 @@ type GetImageResponse struct {
 	Image Image `json:"image"`
 }
 
-// GetServerResponse defines model for GetServerResponse.
-type GetServerResponse struct {
-	Server Server `json:"server"`
+// GetMinigameServerResponse defines model for GetMinigameServerResponse.
+type GetMinigameServerResponse struct {
+	MinigameServer MinigameServer `json:"minigameServer"`
 }
 
 // Image defines model for Image.
@@ -188,15 +186,15 @@ type Job struct {
 // JobState defines model for JobState.
 type JobState string
 
-// Server defines model for Server.
-type Server struct {
+// MinigameServer defines model for MinigameServer.
+type MinigameServer struct {
 	FlavorId string             `json:"flavorId"`
 	Id       string             `json:"id"`
+	ImageId  string             `json:"imageId"`
 	Labels   *map[string]string `json:"labels,omitempty"`
 	Name     string             `json:"name"`
 	Network  *ServerNetwork     `json:"network,omitempty"`
 	State    ServerState        `json:"state"`
-	Type     ServerType         `json:"type"`
 }
 
 // ServerNetwork defines model for ServerNetwork.
@@ -207,16 +205,6 @@ type ServerNetwork struct {
 
 // ServerState defines model for ServerState.
 type ServerState string
-
-// ServerType defines model for ServerType.
-type ServerType string
-
-// UpdateServerRequest defines model for UpdateServerRequest.
-type UpdateServerRequest struct {
-	FlavorId *string            `json:"flavorId,omitempty"`
-	Labels   *map[string]string `json:"labels,omitempty"`
-	Name     *string            `json:"name,omitempty"`
-}
 
 // BadRequestError defines model for BadRequestError.
 type BadRequestError = Error
@@ -248,11 +236,8 @@ type CreateImageJSONRequestBody = CreateImageRequest
 // UploadImageMultipartRequestBody defines body for UploadImage for multipart/form-data ContentType.
 type UploadImageMultipartRequestBody UploadImageMultipartBody
 
-// CreateServerJSONRequestBody defines body for CreateServer for application/json ContentType.
-type CreateServerJSONRequestBody = CreateServerRequest
-
-// UpdateServerJSONRequestBody defines body for UpdateServer for application/json ContentType.
-type UpdateServerJSONRequestBody = UpdateServerRequest
+// CreateMinigameServerJSONRequestBody defines body for CreateMinigameServer for application/json ContentType.
+type CreateMinigameServerJSONRequestBody = CreateMinigameServerRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -277,21 +262,18 @@ type ServerInterface interface {
 	// UploadImage Upload an image's contents
 	// (POST /server/v1alpha1/images/{id}/upload)
 	UploadImage(w http.ResponseWriter, r *http.Request, id string)
-	// ListServers List servers
-	// (GET /server/v1alpha1/servers)
-	ListServers(w http.ResponseWriter, r *http.Request)
-	// CreateServer Create a server
-	// (POST /server/v1alpha1/servers)
-	CreateServer(w http.ResponseWriter, r *http.Request)
-	// DeleteServer Delete a server. The root volume is retained and not deleted with the server.
-	// (DELETE /server/v1alpha1/servers/{id})
-	DeleteServer(w http.ResponseWriter, r *http.Request, id string)
-	// GetServer Get a server
-	// (GET /server/v1alpha1/servers/{id})
-	GetServer(w http.ResponseWriter, r *http.Request, id string)
-	// UpdateServer Update a server
-	// (PATCH /server/v1alpha1/servers/{id})
-	UpdateServer(w http.ResponseWriter, r *http.Request, id string)
+	// ListMinigameServers List minigame servers
+	// (GET /server/v1alpha1/minigame-servers)
+	ListMinigameServers(w http.ResponseWriter, r *http.Request)
+	// CreateMinigameServer Create a minigame server
+	// (POST /server/v1alpha1/minigame-servers)
+	CreateMinigameServer(w http.ResponseWriter, r *http.Request)
+	// DeleteMinigameServer Delete a minigame server
+	// (DELETE /server/v1alpha1/minigame-servers/{id})
+	DeleteMinigameServer(w http.ResponseWriter, r *http.Request, id string)
+	// GetMinigameServer Get a minigame server
+	// (GET /server/v1alpha1/minigame-servers/{id})
+	GetMinigameServer(w http.ResponseWriter, r *http.Request, id string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -449,11 +431,11 @@ func (siw *ServerInterfaceWrapper) UploadImage(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
-// ListServers operation middleware
-func (siw *ServerInterfaceWrapper) ListServers(w http.ResponseWriter, r *http.Request) {
+// ListMinigameServers operation middleware
+func (siw *ServerInterfaceWrapper) ListMinigameServers(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListServers(w, r)
+		siw.Handler.ListMinigameServers(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -463,11 +445,11 @@ func (siw *ServerInterfaceWrapper) ListServers(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
-// CreateServer operation middleware
-func (siw *ServerInterfaceWrapper) CreateServer(w http.ResponseWriter, r *http.Request) {
+// CreateMinigameServer operation middleware
+func (siw *ServerInterfaceWrapper) CreateMinigameServer(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateServer(w, r)
+		siw.Handler.CreateMinigameServer(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -477,8 +459,8 @@ func (siw *ServerInterfaceWrapper) CreateServer(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
-// DeleteServer operation middleware
-func (siw *ServerInterfaceWrapper) DeleteServer(w http.ResponseWriter, r *http.Request) {
+// DeleteMinigameServer operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMinigameServer(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -493,7 +475,7 @@ func (siw *ServerInterfaceWrapper) DeleteServer(w http.ResponseWriter, r *http.R
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteServer(w, r, id)
+		siw.Handler.DeleteMinigameServer(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -503,8 +485,8 @@ func (siw *ServerInterfaceWrapper) DeleteServer(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
-// GetServer operation middleware
-func (siw *ServerInterfaceWrapper) GetServer(w http.ResponseWriter, r *http.Request) {
+// GetMinigameServer operation middleware
+func (siw *ServerInterfaceWrapper) GetMinigameServer(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -519,33 +501,7 @@ func (siw *ServerInterfaceWrapper) GetServer(w http.ResponseWriter, r *http.Requ
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetServer(w, r, id)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateServer operation middleware
-func (siw *ServerInterfaceWrapper) UpdateServer(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateServer(w, r, id)
+		siw.Handler.GetMinigameServer(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -677,11 +633,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/flavors", wrapper.ListFlavors)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/flavors/{id}", wrapper.GetFlavors)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/servers", wrapper.ListServers)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/server/v1alpha1/servers", wrapper.CreateServer)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/server/v1alpha1/servers/{id}", wrapper.DeleteServer)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/servers/{id}", wrapper.GetServer)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/server/v1alpha1/servers/{id}", wrapper.UpdateServer)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/minigame-servers", wrapper.ListMinigameServers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/server/v1alpha1/minigame-servers", wrapper.CreateMinigameServer)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/server/v1alpha1/minigame-servers/{id}", wrapper.DeleteMinigameServer)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/minigame-servers/{id}", wrapper.GetMinigameServer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/server/v1alpha1/images", wrapper.ListImages)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/server/v1alpha1/images", wrapper.CreateImage)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/server/v1alpha1/images/{id}", wrapper.DeleteImage)
@@ -1019,18 +974,18 @@ func (response UploadImage500JSONResponse) VisitUploadImageResponse(w http.Respo
 	return err
 }
 
-type ListServersRequestObject struct {
+type ListMinigameServersRequestObject struct {
 }
 
-type ListServersResponseObject interface {
-	VisitListServersResponse(w http.ResponseWriter) error
+type ListMinigameServersResponseObject interface {
+	VisitListMinigameServersResponse(w http.ResponseWriter) error
 }
 
-type ListServers200JSONResponse struct {
-	Servers []Server `json:"servers"`
+type ListMinigameServers200JSONResponse struct {
+	MinigameServers []MinigameServer `json:"minigameServers"`
 }
 
-func (response ListServers200JSONResponse) VisitListServersResponse(w http.ResponseWriter) error {
+func (response ListMinigameServers200JSONResponse) VisitListMinigameServersResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -1042,17 +997,17 @@ func (response ListServers200JSONResponse) VisitListServersResponse(w http.Respo
 	return err
 }
 
-type CreateServerRequestObject struct {
-	Body *CreateServerJSONRequestBody
+type CreateMinigameServerRequestObject struct {
+	Body *CreateMinigameServerJSONRequestBody
 }
 
-type CreateServerResponseObject interface {
-	VisitCreateServerResponse(w http.ResponseWriter) error
+type CreateMinigameServerResponseObject interface {
+	VisitCreateMinigameServerResponse(w http.ResponseWriter) error
 }
 
-type CreateServer202JSONResponse struct{ JobCreateResponseJSONResponse }
+type CreateMinigameServer202JSONResponse struct{ JobCreateResponseJSONResponse }
 
-func (response CreateServer202JSONResponse) VisitCreateServerResponse(w http.ResponseWriter) error {
+func (response CreateMinigameServer202JSONResponse) VisitCreateMinigameServerResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -1064,17 +1019,17 @@ func (response CreateServer202JSONResponse) VisitCreateServerResponse(w http.Res
 	return err
 }
 
-type DeleteServerRequestObject struct {
+type DeleteMinigameServerRequestObject struct {
 	Id string `json:"id"`
 }
 
-type DeleteServerResponseObject interface {
-	VisitDeleteServerResponse(w http.ResponseWriter) error
+type DeleteMinigameServerResponseObject interface {
+	VisitDeleteMinigameServerResponse(w http.ResponseWriter) error
 }
 
-type DeleteServer202JSONResponse struct{ JobCreateResponseJSONResponse }
+type DeleteMinigameServer202JSONResponse struct{ JobCreateResponseJSONResponse }
 
-func (response DeleteServer202JSONResponse) VisitDeleteServerResponse(w http.ResponseWriter) error {
+func (response DeleteMinigameServer202JSONResponse) VisitDeleteMinigameServerResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -1086,9 +1041,9 @@ func (response DeleteServer202JSONResponse) VisitDeleteServerResponse(w http.Res
 	return err
 }
 
-type DeleteServer404JSONResponse struct{ NotFoundErrorJSONResponse }
+type DeleteMinigameServer404JSONResponse struct{ NotFoundErrorJSONResponse }
 
-func (response DeleteServer404JSONResponse) VisitDeleteServerResponse(w http.ResponseWriter) error {
+func (response DeleteMinigameServer404JSONResponse) VisitDeleteMinigameServerResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -1100,17 +1055,17 @@ func (response DeleteServer404JSONResponse) VisitDeleteServerResponse(w http.Res
 	return err
 }
 
-type GetServerRequestObject struct {
+type GetMinigameServerRequestObject struct {
 	Id string `json:"id"`
 }
 
-type GetServerResponseObject interface {
-	VisitGetServerResponse(w http.ResponseWriter) error
+type GetMinigameServerResponseObject interface {
+	VisitGetMinigameServerResponse(w http.ResponseWriter) error
 }
 
-type GetServer200JSONResponse GetServerResponse
+type GetMinigameServer200JSONResponse GetMinigameServerResponse
 
-func (response GetServer200JSONResponse) VisitGetServerResponse(w http.ResponseWriter) error {
+func (response GetMinigameServer200JSONResponse) VisitGetMinigameServerResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -1122,9 +1077,9 @@ func (response GetServer200JSONResponse) VisitGetServerResponse(w http.ResponseW
 	return err
 }
 
-type GetServer404JSONResponse struct{ NotFoundErrorJSONResponse }
+type GetMinigameServer404JSONResponse struct{ NotFoundErrorJSONResponse }
 
-func (response GetServer404JSONResponse) VisitGetServerResponse(w http.ResponseWriter) error {
+func (response GetMinigameServer404JSONResponse) VisitGetMinigameServerResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -1132,29 +1087,6 @@ func (response GetServer404JSONResponse) VisitGetServerResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateServerRequestObject struct {
-	Id   string `json:"id"`
-	Body *UpdateServerJSONRequestBody
-}
-
-type UpdateServerResponseObject interface {
-	VisitUpdateServerResponse(w http.ResponseWriter) error
-}
-
-type UpdateServer202JSONResponse struct{ JobCreateResponseJSONResponse }
-
-func (response UpdateServer202JSONResponse) VisitUpdateServerResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(202)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -1182,21 +1114,18 @@ type StrictServerInterface interface {
 	// UploadImage Upload an image's contents
 	// (POST /server/v1alpha1/images/{id}/upload)
 	UploadImage(ctx context.Context, request UploadImageRequestObject) (UploadImageResponseObject, error)
-	// ListServers List servers
-	// (GET /server/v1alpha1/servers)
-	ListServers(ctx context.Context, request ListServersRequestObject) (ListServersResponseObject, error)
-	// CreateServer Create a server
-	// (POST /server/v1alpha1/servers)
-	CreateServer(ctx context.Context, request CreateServerRequestObject) (CreateServerResponseObject, error)
-	// DeleteServer Delete a server. The root volume is retained and not deleted with the server.
-	// (DELETE /server/v1alpha1/servers/{id})
-	DeleteServer(ctx context.Context, request DeleteServerRequestObject) (DeleteServerResponseObject, error)
-	// GetServer Get a server
-	// (GET /server/v1alpha1/servers/{id})
-	GetServer(ctx context.Context, request GetServerRequestObject) (GetServerResponseObject, error)
-	// UpdateServer Update a server
-	// (PATCH /server/v1alpha1/servers/{id})
-	UpdateServer(ctx context.Context, request UpdateServerRequestObject) (UpdateServerResponseObject, error)
+	// ListMinigameServers List minigame servers
+	// (GET /server/v1alpha1/minigame-servers)
+	ListMinigameServers(ctx context.Context, request ListMinigameServersRequestObject) (ListMinigameServersResponseObject, error)
+	// CreateMinigameServer Create a minigame server
+	// (POST /server/v1alpha1/minigame-servers)
+	CreateMinigameServer(ctx context.Context, request CreateMinigameServerRequestObject) (CreateMinigameServerResponseObject, error)
+	// DeleteMinigameServer Delete a minigame server
+	// (DELETE /server/v1alpha1/minigame-servers/{id})
+	DeleteMinigameServer(ctx context.Context, request DeleteMinigameServerRequestObject) (DeleteMinigameServerResponseObject, error)
+	// GetMinigameServer Get a minigame server
+	// (GET /server/v1alpha1/minigame-servers/{id})
+	GetMinigameServer(ctx context.Context, request GetMinigameServerRequestObject) (GetMinigameServerResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -1428,23 +1357,23 @@ func (sh *strictHandler) UploadImage(w http.ResponseWriter, r *http.Request, id 
 	}
 }
 
-// ListServers operation middleware
-func (sh *strictHandler) ListServers(w http.ResponseWriter, r *http.Request) {
-	var request ListServersRequestObject
+// ListMinigameServers operation middleware
+func (sh *strictHandler) ListMinigameServers(w http.ResponseWriter, r *http.Request) {
+	var request ListMinigameServersRequestObject
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListServers(ctx, request.(ListServersRequestObject))
+		return sh.ssi.ListMinigameServers(ctx, request.(ListMinigameServersRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListServers")
+		handler = middleware(handler, "ListMinigameServers")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListServersResponseObject); ok {
-		if err := validResponse.VisitListServersResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListMinigameServersResponseObject); ok {
+		if err := validResponse.VisitListMinigameServersResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1452,11 +1381,11 @@ func (sh *strictHandler) ListServers(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// CreateServer operation middleware
-func (sh *strictHandler) CreateServer(w http.ResponseWriter, r *http.Request) {
-	var request CreateServerRequestObject
+// CreateMinigameServer operation middleware
+func (sh *strictHandler) CreateMinigameServer(w http.ResponseWriter, r *http.Request) {
+	var request CreateMinigameServerRequestObject
 
-	var body CreateServerJSONRequestBody
+	var body CreateMinigameServerJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -1464,18 +1393,18 @@ func (sh *strictHandler) CreateServer(w http.ResponseWriter, r *http.Request) {
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.CreateServer(ctx, request.(CreateServerRequestObject))
+		return sh.ssi.CreateMinigameServer(ctx, request.(CreateMinigameServerRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateServer")
+		handler = middleware(handler, "CreateMinigameServer")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateServerResponseObject); ok {
-		if err := validResponse.VisitCreateServerResponse(w); err != nil {
+	} else if validResponse, ok := response.(CreateMinigameServerResponseObject); ok {
+		if err := validResponse.VisitCreateMinigameServerResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1483,25 +1412,25 @@ func (sh *strictHandler) CreateServer(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// DeleteServer operation middleware
-func (sh *strictHandler) DeleteServer(w http.ResponseWriter, r *http.Request, id string) {
-	var request DeleteServerRequestObject
+// DeleteMinigameServer operation middleware
+func (sh *strictHandler) DeleteMinigameServer(w http.ResponseWriter, r *http.Request, id string) {
+	var request DeleteMinigameServerRequestObject
 
 	request.Id = id
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DeleteServer(ctx, request.(DeleteServerRequestObject))
+		return sh.ssi.DeleteMinigameServer(ctx, request.(DeleteMinigameServerRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteServer")
+		handler = middleware(handler, "DeleteMinigameServer")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteServerResponseObject); ok {
-		if err := validResponse.VisitDeleteServerResponse(w); err != nil {
+	} else if validResponse, ok := response.(DeleteMinigameServerResponseObject); ok {
+		if err := validResponse.VisitDeleteMinigameServerResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1509,58 +1438,25 @@ func (sh *strictHandler) DeleteServer(w http.ResponseWriter, r *http.Request, id
 	}
 }
 
-// GetServer operation middleware
-func (sh *strictHandler) GetServer(w http.ResponseWriter, r *http.Request, id string) {
-	var request GetServerRequestObject
+// GetMinigameServer operation middleware
+func (sh *strictHandler) GetMinigameServer(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetMinigameServerRequestObject
 
 	request.Id = id
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetServer(ctx, request.(GetServerRequestObject))
+		return sh.ssi.GetMinigameServer(ctx, request.(GetMinigameServerRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetServer")
+		handler = middleware(handler, "GetMinigameServer")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetServerResponseObject); ok {
-		if err := validResponse.VisitGetServerResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// UpdateServer operation middleware
-func (sh *strictHandler) UpdateServer(w http.ResponseWriter, r *http.Request, id string) {
-	var request UpdateServerRequestObject
-
-	request.Id = id
-
-	var body UpdateServerJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.UpdateServer(ctx, request.(UpdateServerRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateServer")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateServerResponseObject); ok {
-		if err := validResponse.VisitUpdateServerResponse(w); err != nil {
+	} else if validResponse, ok := response.(GetMinigameServerResponseObject); ok {
+		if err := validResponse.VisitGetMinigameServerResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1573,31 +1469,29 @@ func (sh *strictHandler) UpdateServer(w http.ResponseWriter, r *http.Request, id
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"e7K1LP8bAA==",
+	"zFndb9s2EP9XCG7AXhTb6bIC81varYG7pS3a7akNBlo820wlkiOptF6g/33gh2xLoj7S2mnfFPN4H7/7",
+	"3fHI3ONU5FJw4Ebj+T1WoKXgGtwfzwh9C/8WoM3vSgllf0oFN8CN/SRSZiwlhgk+vdWC2990uoGc2K8f",
+	"FazwHP8w3euf+lU99drKskwwBZ0qJq0SPMd/bQApbxExjRi/IxmjE1wm+Lngq4yl38KTNJjW6BMzG2Q2",
+	"gNJCKeAGaUMMILFyPyrQolApOH8X3IDiJHsH6g7UI3l9yRELdhFYISRS5yqdoIV1kmn0EUBqtCFSAmd8",
+	"jXLQmqwB6UJKoYxz/qVYPldADLwNdHiQ61IJCcowT6JbsRyK56VYYhuMBZwpoHj+3m27SbDZSsBzLJa3",
+	"kJqBRAHdpQBRARpxYRB8ZtoH9UqYF6Lg9PEZ1OtYmQRLDi0P+yInawil10Y0I0vI3BehlFlzJHtTkwio",
+	"aaMYX9vYGzAmmJMcIpKNJDippDJ4E9FT83fPlbrDzC4PAel0tDzwW7stXzPO1iQHX2adkK0ycifUgkbB",
+	"cTY61k6IdSV5j4EXuQ02D8EcxNuRGLeaVPnZRbePJYbYjvh1bEID6PWwTu1rkm4YhzMFhJJlBqHXWOEE",
+	"wWQ9QR+w69yuoP5xqx/wBI+MqnIoFsMLF2o7CKLSzRDD/N5LK1kmOJWFY4ZQOTF4jleZIGbvIi/yJSjc",
+	"LOsYfWhNT1Ew2o7URpULtbWi8JnkMrN+v8fnV+xZJN1jC9SZCiwIBnxkiUekG8LLAFjFPaLypxd2W06f",
+	"XkQ9ugLzLer8CkyzyLvs5zW5IUfqWlseNZTFXFtU8dbdSF1nopemhy6P22gKSTs96mFU8Ck5iOhQVwyS",
+	"l/60b4wlestTJCROGkhB1ZFGnLCdyFVHa0cHdyPaiAnknZOLwuFV1Cx1xP6uMlaVlQROrSMJVgXn/sva",
+	"z8CAVb0iLAMarbfrFpsfcqZ9Z0cdB/NJqI9DefCxvgrCY7Pnd/UkMPC5yuPI87LuTPvIoVSBjgMjhTqs",
+	"NcYNrCM9plIRNnQ70cMrV5tNirki9Z8UMgifvtwiw4VlBl8J5zEzmV3zdtHlmwVO8B0o7Uv57pxkckPO",
+	"rWtCAieS4Tn+eXI+mdkoiNk4QKbabZ9W4lMPuVtbg4PGQunmA0tH/CfT5kWQSeq30Cez2VdcPw4MMwO5",
+	"HjckHJCbKEW2rcxVasdcUV7/4bbrIs+J2oZg0WoXrSFrXdNppbsQnN4zWnbCeAXHQnEMRvFQE3wxu+hS",
+	"sfNpWr+O1QG6AoNIQCgKkKWaIjkYsKl9f4+ZtW7pV1X73Ff+PmdGFZAcBDgwsJU3sSS4dtHP4oUXOSqJ",
+	"92ZHcTiMWAMUDkrHMjjBv8xmXZb3aY29e0TYzyqUqtxW3rjmqSPYHtw0Q15Bm2eCbo9G68jduyzLJofK",
+	"ExZW7DZ96nR4m4hwn5NYSrorYdeN3CkD7az95n7fZ+1EwFWXiiM2pKMB7CHQvQgnne385NC1rnXfJ4ru",
+	"SOhF8KtPhAecAI7300Jmgrhh+vi2u9rg387mcBvMi8wwSZSZ2oPujBJDescklkUeev7Thp7ZhCnQGih6",
+	"/XyBiDJsRVJjn3N2Z+iSceLeHvovl85K/MAZarLnbe9856KemiNI1vx3xhdT+mL26/Cu+j8sjlcIngC7",
+	"WvhJo5B1PbZ1Vy8bZ36hf5yp30KPPNfkDeVjB5zm083ApNM08+VDe6UJ6R0cFeTXzaWhUaYRxClnmvgr",
+	"+ai6ezLM2fZ/i+ITRhO9fvDGMHfk+BFB+ggxHuGe4917KDLdw8JQoEedGjpeZU99K3wgVCeYCsry/wEA",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

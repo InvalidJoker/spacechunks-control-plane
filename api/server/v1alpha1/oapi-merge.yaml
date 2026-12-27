@@ -3,7 +3,8 @@ inputs:
   - inputFile: ../../job/v1alpha1/spec/responses.yaml
   - inputFile: ../../common
   - inputFile: spec/flavor
-  - inputFile: spec/server
+  - inputFile: spec/minigame_server
   - inputFile: spec/image
   - inputFile: spec/openapi.yaml
+  - inputFile: spec/common
 output: ./spec/openapi.bundled.yaml

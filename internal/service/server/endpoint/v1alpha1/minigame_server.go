@@ -6,25 +6,20 @@ import (
 	"uuid"
 
 	serverv1alpha1 "github.com/spacechunks/control-plane/api/server/v1alpha1"
-	apierr "github.com/spacechunks/control-plane/internal/error"
 	"github.com/spacechunks/control-plane/internal/ptr"
 	"github.com/spacechunks/control-plane/internal/service/server/endpoint/v1alpha1/codec"
 	"github.com/spacechunks/control-plane/internal/service/server/server"
 )
 
-func (s Handler) ListServers(ctx context.Context, req serverv1alpha1.ListServersRequestObject) (serverv1alpha1.ListServersResponseObject, error) {
+func (s Handler) ListMinigameServers(ctx context.Context, req serverv1alpha1.ListMinigameServersRequestObject) (serverv1alpha1.ListMinigameServersResponseObject, error) {
 	//TODO implement me
 	panic("implement me")
 }
 
-func (s Handler) CreateServer(
+func (s Handler) CreateMinigameServer(
 	ctx context.Context,
-	req serverv1alpha1.CreateServerRequestObject,
-) (serverv1alpha1.CreateServerResponseObject, error) {
-	if req.Body.Type == serverv1alpha1.Persistent || req.Body.Type == serverv1alpha1.Ephemeral {
-		return nil, apierr.Unimplemented("persistent and ephemeral server types are not implemented")
-	}
-
+	req serverv1alpha1.CreateMinigameServerRequestObject,
+) (serverv1alpha1.CreateMinigameServerResponseObject, error) {
 	args := server.CreateMinigameServerArgs{
 		Name:   req.Body.Name,
 		Labels: ptr.Deref(req.Body.Labels),
@@ -36,7 +31,7 @@ func (s Handler) CreateServer(
 		return nil, fmt.Errorf("minigame server: %w", err)
 	}
 
-	return serverv1alpha1.CreateServer202JSONResponse{
+	return serverv1alpha1.CreateMinigameServer202JSONResponse{
 		Job: serverv1alpha1.Job{
 			Id:         uuid.NewV7().String(),
 			ResourceId: serv.ID,
@@ -45,13 +40,13 @@ func (s Handler) CreateServer(
 	}, nil
 }
 
-func (s Handler) DeleteServer(ctx context.Context, req serverv1alpha1.DeleteServerRequestObject) (serverv1alpha1.DeleteServerResponseObject, error) {
+func (s Handler) DeleteMinigameServer(ctx context.Context, req serverv1alpha1.DeleteMinigameServerRequestObject) (serverv1alpha1.DeleteMinigameServerResponseObject, error) {
 	serv, err := s.serverService.DeleteMinigameServer(ctx, req.Id)
 	if err != nil {
 		return nil, fmt.Errorf("minigame server: %w", err)
 	}
 
-	return serverv1alpha1.DeleteServer202JSONResponse{
+	return serverv1alpha1.DeleteMinigameServer202JSONResponse{
 		Job: serverv1alpha1.Job{
 			Id:         uuid.NewV7().String(),
 			ResourceId: serv.ID,
@@ -60,19 +55,13 @@ func (s Handler) DeleteServer(ctx context.Context, req serverv1alpha1.DeleteServ
 	}, nil
 }
 
-func (s Handler) GetServer(ctx context.Context, req serverv1alpha1.GetServerRequestObject) (serverv1alpha1.GetServerResponseObject, error) {
+func (s Handler) GetMinigameServer(ctx context.Context, req serverv1alpha1.GetMinigameServerRequestObject) (serverv1alpha1.GetMinigameServerResponseObject, error) {
 	serv, err := s.serverService.ServerByID(ctx, req.Id)
 	if err != nil {
 		return nil, fmt.Errorf("by id: %w", err)
 	}
 
-	return serverv1alpha1.GetServer200JSONResponse{
-		Server: codec.ServerToTransport(serv),
+	return serverv1alpha1.GetMinigameServer200JSONResponse{
+		MinigameServer: codec.MinigameServerToTransport(serv),
 	}, nil
-
-}
-
-func (s Handler) UpdateServer(ctx context.Context, req serverv1alpha1.UpdateServerRequestObject) (serverv1alpha1.UpdateServerResponseObject, error) {
-	//TODO implement me
-	panic("implement me")
 }

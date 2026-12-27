@@ -1,0 +1,65 @@
+paths:
+  /server/v1alpha1/minigame-servers:
+    get:
+      operationId: list_minigame_servers
+      summary: List minigame servers
+      tags:
+        - Minigame servers
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [minigameServers]
+                properties:
+                  minigameServers:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MinigameServer'
+    post:
+      operationId: create_minigame_server
+      summary: Create a minigame server
+      tags:
+        - Minigame servers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMinigameServerRequest'
+      responses:
+        '202':
+          $ref: '#/components/responses/JobCreateResponse'
+  /server/v1alpha1/minigame-servers/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: get_minigame_server
+      summary: Get a minigame server
+      tags:
+        - Minigame servers
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetMinigameServerResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+    delete:
+      operationId: delete_minigame_server
+      summary: 'Delete a minigame server'
+      tags:
+        - Minigame servers
+      responses:
+        '202':
+          $ref: '#/components/responses/JobCreateResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
