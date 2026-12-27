@@ -109,10 +109,13 @@ func Init(
 	var (
 		pg = postgres.NewDB(logger.With("module", "server-postgres"), pool)
 		qs = map[string]river.QueueConfig{
-			"minigame_server_v1": {
+			"create_minigame_server_v1": {
 				MaxWorkers: cfg.MaxServerWorkers,
 			},
-			"image_v1": {
+			"delete_minigame_server_v1": {
+				MaxWorkers: cfg.MaxServerWorkers,
+			},
+			"push_image_v1": {
 				MaxWorkers: cfg.MaxImageWorkers,
 			},
 		}
