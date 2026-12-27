@@ -16,7 +16,7 @@ import (
 type DeleteMinigameServerWorker struct {
 	river.WorkerDefaults[job.DeleteMinigameServer]
 	logger              *slog.Logger
-	serverRepo          server.Repository
+	serverRepo          server.MinigameRepository
 	clusterSet          kube.ClusterSet
 	namespace           string
 	imagePullSecretName string
@@ -24,7 +24,7 @@ type DeleteMinigameServerWorker struct {
 
 func NewDeleteMinigameServerWorker(
 	logger *slog.Logger,
-	serverRepo server.Repository,
+	serverRepo server.MinigameRepository,
 	clusterSet kube.ClusterSet,
 	namespace string,
 	imagePullSecretName string,
@@ -41,13 +41,13 @@ func NewDeleteMinigameServerWorker(
 func (w DeleteMinigameServerWorker) Work(ctx context.Context, riverJob *river.Job[job.DeleteMinigameServer]) error {
 	err := w.doWork(ctx, riverJob)
 	if err != nil && riverJob.Attempt >= riverJob.MaxAttempts {
-		update := server.UpdateServerDBArgs{
+		update := server.UpdateMinigameServerDBArgs{
 			ID:        riverJob.Args.ServerID,
 			State:     new(server.ServerStateError),
 			UpdatedAt: time.Now(),
 		}
 
-		if _, err := w.serverRepo.UpdateServer(ctx, update, nil); err != nil {
+		if _, err := w.serverRepo.UpdateMinigameServer(ctx, update, nil); err != nil {
 			w.logger.ErrorContext(
 				ctx,
 				"error updating server state",
@@ -61,7 +61,7 @@ func (w DeleteMinigameServerWorker) Work(ctx context.Context, riverJob *river.Jo
 }
 
 func (w DeleteMinigameServerWorker) doWork(ctx context.Context, riverJob *river.Job[job.DeleteMinigameServer]) error {
-	serv, err := w.serverRepo.ServerByID(ctx, riverJob.Args.ServerID)
+	serv, err := w.serverRepo.MinigameServerByID(ctx, riverJob.Args.ServerID)
 	if err != nil {
 		if errors.Is(err, server.ErrServerNotFound) {
 			return river.JobCancel(server.ErrServerNotFound)
@@ -73,7 +73,7 @@ func (w DeleteMinigameServerWorker) doWork(ctx context.Context, riverJob *river.
 
 	var (
 		labels = map[string]string{
-			"chunks.cloud/server-id": serv.ID,
+			"server.chunks.cloud/minigame-server-id": serv.ID,
 		}
 	)
 
@@ -92,7 +92,7 @@ func (w DeleteMinigameServerWorker) doWork(ctx context.Context, riverJob *river.
 		return fmt.Errorf("delete node port: %w", err)
 	}
 
-	if _, err := w.serverRepo.DeleteServer(ctx, serv.ID); err != nil {
+	if _, err := w.serverRepo.DeleteMinigameServer(ctx, serv.ID); err != nil {
 		return fmt.Errorf("delete server: %w", err)
 	}
 

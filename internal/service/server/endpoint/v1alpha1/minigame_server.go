@@ -56,7 +56,7 @@ func (s Handler) DeleteMinigameServer(ctx context.Context, req serverv1alpha1.De
 }
 
 func (s Handler) GetMinigameServer(ctx context.Context, req serverv1alpha1.GetMinigameServerRequestObject) (serverv1alpha1.GetMinigameServerResponseObject, error) {
-	serv, err := s.serverService.ServerByID(ctx, req.Id)
+	serv, err := s.serverService.MinigameServerByID(ctx, req.Id)
 	if err != nil {
 		return nil, fmt.Errorf("by id: %w", err)
 	}

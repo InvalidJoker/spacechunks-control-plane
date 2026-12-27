@@ -34,7 +34,7 @@ func TestBestClusterSelectsAndExhaustsSlots(t *testing.T) {
 	cluster1, err := pg.BestCluster(ctx)
 	require.NoError(t, err)
 
-	test.InsertServers(t, fixture.Server(func(s *server.Server) {
+	test.InsertServers(t, fixture.Server(func(s *server.Minigame) {
 		s.ID = uuid.New().String()
 		s.Name = "s1"
 		s.Cluster = cluster1
@@ -43,7 +43,7 @@ func TestBestClusterSelectsAndExhaustsSlots(t *testing.T) {
 	cluster2, err := pg.BestCluster(ctx)
 	require.NoError(t, err)
 
-	test.InsertServers(t, fixture.Server(func(s *server.Server) {
+	test.InsertServers(t, fixture.Server(func(s *server.Minigame) {
 		s.ID = uuid.New().String()
 		s.Name = "s2"
 		s.Cluster = cluster2

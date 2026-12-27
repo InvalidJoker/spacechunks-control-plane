@@ -29,17 +29,6 @@ CREATE TYPE public.server_state AS ENUM (
 );
 
 
---
--- Name: server_type; Type: TYPE; Schema: public; Owner: -
---
-
-CREATE TYPE public.server_type AS ENUM (
-    'EPHEMERAL',
-    'PERSISTENT',
-    'MINIGAME'
-);
-
-
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
@@ -74,21 +63,11 @@ CREATE TABLE public.image (
 
 
 --
--- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
+-- Name: minigame_server; Type: TABLE; Schema: public; Owner: -
 --
 
-CREATE TABLE public.schema_migrations (
-    version character varying NOT NULL
-);
-
-
---
--- Name: server; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.server (
+CREATE TABLE public.minigame_server (
     id uuid NOT NULL,
-    type public.server_type DEFAULT 'EPHEMERAL'::public.server_type NOT NULL,
     name character varying(256) DEFAULT ''::character varying NOT NULL,
     state public.server_state DEFAULT 'PENDING'::public.server_state NOT NULL,
     labels jsonb DEFAULT '{}'::jsonb NOT NULL,
@@ -98,7 +77,16 @@ CREATE TABLE public.server (
     cluster_id uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    image_id uuid
+    image_id uuid NOT NULL
+);
+
+
+--
+-- Name: schema_migrations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.schema_migrations (
+    version character varying NOT NULL
 );
 
 
@@ -127,26 +115,26 @@ ALTER TABLE ONLY public.schema_migrations
 
 
 --
--- Name: server server_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+-- Name: minigame_server server_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.server
+ALTER TABLE ONLY public.minigame_server
     ADD CONSTRAINT server_pkey PRIMARY KEY (id);
 
 
 --
--- Name: server server_cluster_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: minigame_server server_cluster_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.server
+ALTER TABLE ONLY public.minigame_server
     ADD CONSTRAINT server_cluster_id_fkey FOREIGN KEY (cluster_id) REFERENCES public.cluster(id);
 
 
 --
--- Name: server server_image_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+-- Name: minigame_server server_image_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
-ALTER TABLE ONLY public.server
+ALTER TABLE ONLY public.minigame_server
     ADD CONSTRAINT server_image_id_fkey FOREIGN KEY (image_id) REFERENCES public.image(id);
 
 
@@ -164,4 +152,5 @@ ALTER TABLE ONLY public.server
 INSERT INTO public.schema_migrations (version) VALUES
     ('20261031125720'),
     ('20261219125801'),
-    ('20261220162311');
+    ('20261220162311'),
+    ('20261227141727');

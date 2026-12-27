@@ -6,14 +6,11 @@ import (
 	"github.com/spacechunks/control-plane/internal/service/server/server"
 )
 
-func Server(mod ...func(s *server.Server)) server.Server {
-	s := server.Server{
-		ID:   "019532bb-2bd3-73ea-afc2-99f368a3eb97",
-		Name: "test-server",
-		Type: server.ServerTypeEphemeral,
-		Ephemeral: &server.EphemeralServerSpec{
-			Image: Image(),
-		},
+func Server(mod ...func(s *server.Minigame)) server.Minigame {
+	s := server.Minigame{
+		ID:     "019532bb-2bd3-73ea-afc2-99f368a3eb97",
+		Name:   "test-server",
+		Image:  Image(),
 		Labels: map[string]string{"k": "v"},
 		Network: &server.Network{
 			Addr: "example.com",

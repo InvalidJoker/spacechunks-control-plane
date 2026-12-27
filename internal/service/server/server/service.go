@@ -14,65 +14,65 @@ import (
 )
 
 type CreateMinigameServerArgs struct {
-	Name   string
-	Labels map[string]string
-	Image  string
+	Name    string
+	Labels  map[string]string
+	Image   string
+	ImageID string
 	// flavor
-	// image
 }
 
 type Service interface {
-	CreateMinigameServer(ctx context.Context, args CreateMinigameServerArgs) (Server, error)
-	DeleteMinigameServer(ctx context.Context, id string) (Server, error)
-	ServerByID(ctx context.Context, id string) (Server, error)
+	CreateMinigameServer(ctx context.Context, args CreateMinigameServerArgs) (Minigame, error)
+	DeleteMinigameServer(ctx context.Context, id string) (Minigame, error)
+	MinigameServerByID(ctx context.Context, id string) (Minigame, error)
 }
 
 type Backend struct {
-	logger      *slog.Logger
-	serverRepo  Repository
-	clusterRepo kube.ClusterRepository
-	clusterSet  kube.ClusterSet
-	namespace   string
-	q           *queue.RiverClient
+	logger             *slog.Logger
+	minigameServerRepo MinigameRepository
+	clusterRepo        kube.ClusterRepository
+	clusterSet         kube.ClusterSet
+	namespace          string
+	q                  *queue.RiverClient
 }
 
 func NewService(
 	logger *slog.Logger,
-	serverRepo Repository,
+	serverRepo MinigameRepository,
 	clusterRepo kube.ClusterRepository,
 	clusterSet kube.ClusterSet,
 	namespace string,
 	q *queue.RiverClient,
 ) *Backend {
 	return &Backend{
-		logger:      logger,
-		serverRepo:  serverRepo,
-		clusterRepo: clusterRepo,
-		clusterSet:  clusterSet,
-		namespace:   namespace,
-		q:           q,
+		logger:             logger,
+		minigameServerRepo: serverRepo,
+		clusterRepo:        clusterRepo,
+		clusterSet:         clusterSet,
+		namespace:          namespace,
+		q:                  q,
 	}
 }
 
-func (s Backend) CreateMinigameServer(ctx context.Context, args CreateMinigameServerArgs) (Server, error) {
+func (s Backend) CreateMinigameServer(ctx context.Context, args CreateMinigameServerArgs) (Minigame, error) {
 	cluster, err := s.clusterRepo.BestCluster(ctx)
 	if err != nil {
-		return Server{}, fmt.Errorf("best cluster: %w", err)
+		return Minigame{}, fmt.Errorf("best cluster: %w", err)
 	}
 
-	dbArgs := CreateServerDBArgs{
+	dbArgs := CreateMinigameServerDBArgs{
 		ID:        uuid.NewV7().String(),
 		Name:      args.Name,
 		ClusterID: cluster.ID,
 		Labels:    args.Labels,
-		Type:      ServerTypeMinigame,
 		State:     ServerStateCreating,
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),
 		ImageURL:  args.Image,
+		ImageID:   args.ImageID,
 	}
 
-	server, err := s.serverRepo.CreateServer(ctx, dbArgs, &queue.JobInsertConfig{
+	server, err := s.minigameServerRepo.CreateMinigameServer(ctx, dbArgs, &queue.JobInsertConfig{
 		InsertOpts: &river.InsertOpts{
 			Queue: "minigame_server_v1",
 		},
@@ -82,14 +82,14 @@ func (s Backend) CreateMinigameServer(ctx context.Context, args CreateMinigameSe
 		Fn: s.q.InsertJobTX,
 	})
 	if err != nil {
-		return Server{}, fmt.Errorf("create: %w", err)
+		return Minigame{}, fmt.Errorf("create: %w", err)
 	}
 
 	return server, nil
 }
 
-func (s Backend) DeleteMinigameServer(ctx context.Context, id string) (Server, error) {
-	return s.serverRepo.UpdateServer(ctx, UpdateServerDBArgs{
+func (s Backend) DeleteMinigameServer(ctx context.Context, id string) (Minigame, error) {
+	return s.minigameServerRepo.UpdateMinigameServer(ctx, UpdateMinigameServerDBArgs{
 		ID:        id,
 		State:     new(ServerStateDeleting),
 		UpdatedAt: time.Now(),
@@ -104,6 +104,6 @@ func (s Backend) DeleteMinigameServer(ctx context.Context, id string) (Server, e
 	})
 }
 
-func (s Backend) ServerByID(ctx context.Context, id string) (Server, error) {
-	return s.serverRepo.ServerByID(ctx, id)
+func (s Backend) MinigameServerByID(ctx context.Context, id string) (Minigame, error) {
+	return s.minigameServerRepo.MinigameServerByID(ctx, id)
 }

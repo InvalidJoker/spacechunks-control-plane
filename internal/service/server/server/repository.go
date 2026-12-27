@@ -7,31 +7,28 @@ import (
 	"github.com/spacechunks/control-plane/internal/queue"
 )
 
-type CreateServerDBArgs struct {
+type CreateMinigameServerDBArgs struct {
 	ID        string
 	Name      string
 	Labels    map[string]string
-	Type      ServerType
 	State     ServerState
 	ClusterID string
-	ImageID   *string
+	ImageID   string
 	ImageURL  string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 
-type UpdateServerDBArgs struct {
+type UpdateMinigameServerDBArgs struct {
 	ID        string
-	Name      *string
-	Labels    map[string]string
-	Network   *Network
 	State     *ServerState
+	Network   *Network
 	UpdatedAt time.Time
 }
 
-type Repository interface {
-	CreateServer(ctx context.Context, args CreateServerDBArgs, jobCfg *queue.JobInsertConfig) (Server, error)
-	ServerByID(ctx context.Context, id string) (Server, error)
-	UpdateServer(ctx context.Context, args UpdateServerDBArgs, jobCfg *queue.JobInsertConfig) (Server, error)
-	DeleteServer(ctx context.Context, id string) (Server, error)
+type MinigameRepository interface {
+	CreateMinigameServer(ctx context.Context, args CreateMinigameServerDBArgs, jobCfg *queue.JobInsertConfig) (Minigame, error)
+	MinigameServerByID(ctx context.Context, id string) (Minigame, error)
+	UpdateMinigameServer(ctx context.Context, args UpdateMinigameServerDBArgs, jobCfg *queue.JobInsertConfig) (Minigame, error)
+	DeleteMinigameServer(ctx context.Context, id string) (Minigame, error)
 }

@@ -11,18 +11,23 @@ import (
 	"github.com/spacechunks/control-plane/internal/service/server/server"
 )
 
-func toDomainServer(r serverRelationsRow) (server.Server, error) {
+func toDomainServer(r minigameServerRelationsRow) (server.Minigame, error) {
 	var labels map[string]string
 	if err := json.Unmarshal(r.Server.Labels, &labels); err != nil {
-		return server.Server{}, fmt.Errorf("unmarshal server labels: %w", err)
+		return server.Minigame{}, fmt.Errorf("unmarshal server labels: %w", err)
 	}
 
-	ret := server.Server{
+	img, err := toDomainImage(r.Image)
+	if err != nil {
+		return server.Minigame{}, fmt.Errorf("image: %w", err)
+	}
+
+	ret := server.Minigame{
 		ID:        r.Server.ID,
 		Name:      r.Server.Name,
 		Labels:    labels,
 		State:     server.ServerState(strings.ToLower(string(r.Server.State))),
-		Type:      server.ServerType(strings.ToLower(string(r.Server.Type))),
+		Image:     img,
 		CreatedAt: r.Server.CreatedAt.UTC(),
 		UpdatedAt: r.Server.UpdatedAt.UTC(),
 		Cluster: kube.Cluster{
@@ -41,43 +46,6 @@ func toDomainServer(r serverRelationsRow) (server.Server, error) {
 			Addr: *r.Server.Address,
 			Port: uint16(r.Server.Port.Int32),
 		}
-	}
-
-	switch ret.Type {
-	case server.ServerTypeMinigame:
-		img, err := toDomainImage(*r.Image)
-		if err != nil {
-			return server.Server{}, fmt.Errorf("minigame img: %w", err)
-		}
-
-		ret.Minigame = &server.MinigameServerSpec{
-			Image: img,
-		}
-	case server.ServerTypeEphemeral:
-		img, err := toDomainImage(*r.Image)
-		if err != nil {
-			return server.Server{}, fmt.Errorf("ephemeral img: %w", err)
-		}
-
-		ret.Ephemeral = &server.EphemeralServerSpec{
-			Image: img,
-		}
-	case server.ServerTypePersistent:
-		var img *image.Image
-		if r.Image != nil {
-			dom, err := toDomainImage(*r.Image)
-			if err != nil {
-				return server.Server{}, fmt.Errorf("persistet img: %w", err)
-			}
-			img = &dom
-		}
-
-		ret.Persistent = &server.PersistentServerSpec{
-			Image:   img,
-			Volumes: nil,
-		}
-	default:
-		return ret, fmt.Errorf("unknown server type: %s", r.Server.Type)
 	}
 
 	return ret, nil

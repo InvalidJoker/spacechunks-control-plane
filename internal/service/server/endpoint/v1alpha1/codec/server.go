@@ -5,7 +5,7 @@ import (
 	"github.com/spacechunks/control-plane/internal/service/server/server"
 )
 
-func MinigameServerToTransport(s server.Server) serverv1alpha1.MinigameServer {
+func MinigameServerToTransport(s server.Minigame) serverv1alpha1.MinigameServer {
 	ret := serverv1alpha1.MinigameServer{
 		Id:     s.ID,
 		Name:   s.Name,

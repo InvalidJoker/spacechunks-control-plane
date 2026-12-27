@@ -19,7 +19,7 @@ import (
 type CreateMinigameServerWorker struct {
 	river.WorkerDefaults[job.CreateMinigameServer]
 	logger                       *slog.Logger
-	serverRepo                   server.Repository
+	serverRepo                   server.MinigameRepository
 	logTailTimeout               time.Duration
 	podPollTimeout               time.Duration
 	clusterSet                   kube.ClusterSet
@@ -32,7 +32,7 @@ type CreateMinigameServerWorker struct {
 
 func NewCreateMinigameServerWorker(
 	logger *slog.Logger,
-	serverRepo server.Repository,
+	serverRepo server.MinigameRepository,
 	logTailTimeout time.Duration,
 	podPollTimeout time.Duration,
 	clusterSet kube.ClusterSet,
@@ -59,13 +59,13 @@ func NewCreateMinigameServerWorker(
 func (w CreateMinigameServerWorker) Work(ctx context.Context, riverJob *river.Job[job.CreateMinigameServer]) error {
 	err := w.doWork(ctx, riverJob)
 	if err != nil && riverJob.Attempt >= riverJob.MaxAttempts {
-		update := server.UpdateServerDBArgs{
+		update := server.UpdateMinigameServerDBArgs{
 			ID:        riverJob.Args.ServerID,
 			State:     new(server.ServerStateError),
 			UpdatedAt: time.Now(),
 		}
 
-		if _, err := w.serverRepo.UpdateServer(ctx, update, nil); err != nil {
+		if _, err := w.serverRepo.UpdateMinigameServer(ctx, update, nil); err != nil {
 			w.logger.ErrorContext(
 				ctx,
 				"error updating server state",
@@ -79,7 +79,7 @@ func (w CreateMinigameServerWorker) Work(ctx context.Context, riverJob *river.Jo
 }
 
 func (w CreateMinigameServerWorker) doWork(ctx context.Context, riverJob *river.Job[job.CreateMinigameServer]) error {
-	serv, err := w.serverRepo.ServerByID(ctx, riverJob.Args.ServerID)
+	serv, err := w.serverRepo.MinigameServerByID(ctx, riverJob.Args.ServerID)
 	if err != nil {
 		if errors.Is(err, server.ErrServerNotFound) {
 			return river.JobCancel(server.ErrServerNotFound)
@@ -91,8 +91,7 @@ func (w CreateMinigameServerWorker) doWork(ctx context.Context, riverJob *river.
 
 	var (
 		labels = map[string]string{
-			"chunks.cloud/server-id":   serv.ID,
-			"chunks.cloud/server-type": serv.Type.String(),
+			"server.chunks.cloud/minigame-server-id": serv.ID,
 		}
 		jobArgs = riverJob.Args
 	)
@@ -121,7 +120,7 @@ func (w CreateMinigameServerWorker) doWork(ctx context.Context, riverJob *river.
 	}
 
 	svc, err := kubeSvc.CreateNodePortService(ctx, serv.ID, labels, 25565, map[string]string{
-		"chunks.cloud/server-id": serv.ID,
+		"server.chunks.cloud/minigame-server-id": serv.ID,
 	})
 	if err != nil {
 		return fmt.Errorf("create node port: %w", err)
@@ -130,7 +129,7 @@ func (w CreateMinigameServerWorker) doWork(ctx context.Context, riverJob *river.
 	var pod corev1.Pod
 	err = eventually.Run(ctx, w.podPollTimeout, 200*time.Millisecond, func(eCtx context.Context) error {
 		pods, err := kubeSvc.PodByLabels(eCtx, map[string]string{
-			"chunks.cloud/server-id": jobArgs.ServerID,
+			"server.chunks.cloud/minigame-server-id": jobArgs.ServerID,
 		})
 		if err != nil {
 			return fmt.Errorf("get pods: %w", err)
@@ -174,7 +173,7 @@ func (w CreateMinigameServerWorker) doWork(ctx context.Context, riverJob *river.
 			"server_id", serv.ID,
 			"pod_name", pod.Name,
 		)
-		if _, err := w.serverRepo.UpdateServer(ctx, server.UpdateServerDBArgs{
+		if _, err := w.serverRepo.UpdateMinigameServer(ctx, server.UpdateMinigameServerDBArgs{
 			ID:        serv.ID,
 			State:     new(server.ServerStateError),
 			UpdatedAt: time.Now(),
@@ -217,7 +216,7 @@ func (w CreateMinigameServerWorker) doWork(ctx context.Context, riverJob *river.
 
 	w.logger.InfoContext(ctx, "minigame server ready", "server_id", serv.ID)
 
-	if _, err := w.serverRepo.UpdateServer(ctx, server.UpdateServerDBArgs{
+	if _, err := w.serverRepo.UpdateMinigameServer(ctx, server.UpdateMinigameServerDBArgs{
 		ID:        serv.ID,
 		State:     new(server.ServerStateRunning),
 		UpdatedAt: time.Now(),
