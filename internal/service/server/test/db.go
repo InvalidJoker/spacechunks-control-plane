@@ -18,9 +18,9 @@ func InsertServers(t *testing.T, servers ...server.Server) {
 		ctx = context.Background()
 		q   = `
 INSERT INTO server
-    (id, type, name, state, labels,created_at, updated_at, cluster_id, image_url)
+    (id, type, name, state, labels,created_at, updated_at, cluster_id, image_url, image_id)
 VALUES
-    ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+    ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10);
 `
 		conn = testdb.New(t)
 	)
@@ -38,6 +38,7 @@ VALUES
 			s.UpdatedAt,
 			s.Cluster.ID,
 			s.ImageURL,
+			serverImageID(s),
 		)
 		require.NoError(t, err)
 
@@ -52,6 +53,20 @@ VALUES
 			require.NoError(t, err)
 		}
 	}
+}
+
+func serverImageID(s server.Server) *string {
+	switch s.Type {
+	case server.ServerTypeEphemeral:
+		return &s.Ephemeral.Image.ID
+	case server.ServerTypeMinigame:
+		return &s.Minigame.Image.ID
+	case server.ServerTypePersistent:
+		if s.Persistent.Image != nil {
+			return &s.Persistent.Image.ID
+		}
+	}
+	return nil
 }
 
 func InsertImages(t *testing.T, images ...image.Image) {

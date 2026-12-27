@@ -4,16 +4,25 @@
 
 -- name: CreateServer :exec
 INSERT INTO server
-    (id, type, name, state, labels, address, port, created_at, updated_at, cluster_id, image_url)
+    (id, type, name, state, labels, address, port, created_at, updated_at, cluster_id, image_url, image_id)
 VALUES
-    ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
+    ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12);
 
 -- name: ServerByID :one
 SELECT
     sqlc.embed(server),
-    sqlc.embed(cluster)
+    sqlc.embed(cluster),
+    -- sqlc does not support embed on left joins
+    image.id AS image_id,
+    image.name AS image_name,
+    image.labels AS image_labels,
+    image.uploaded_at AS image_uploaded_at,
+    image.pushed_at AS image_pushed_at,
+    image.created_at AS image_created_at,
+    image.updated_at AS image_updated_at
 FROM server
     JOIN cluster ON cluster.id = server.cluster_id
+    LEFT JOIN image ON image.id = server.image_id
 WHERE server.id = $1;
 
 -- name: UpdateServer :exec

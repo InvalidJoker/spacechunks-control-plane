@@ -29,6 +29,7 @@ func TestBestClusterSelectsAndExhaustsSlots(t *testing.T) {
 	)
 
 	test.InsertClusters(t, c1, c2)
+	test.InsertImages(t, fixture.Image())
 
 	cluster1, err := pg.BestCluster(ctx)
 	require.NoError(t, err)

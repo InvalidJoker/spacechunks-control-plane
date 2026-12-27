@@ -17,6 +17,28 @@ import (
 type serverRelationsRow struct {
 	Server  query.Server
 	Cluster query.Cluster
+	Image   *query.Image
+}
+
+func toServerRelationsRow(r query.ServerByIDRow) serverRelationsRow {
+	rel := serverRelationsRow{
+		Server:  r.Server,
+		Cluster: r.Cluster,
+	}
+
+	if r.ImageID != nil {
+		rel.Image = &query.Image{
+			ID:         *r.ImageID,
+			Name:       r.ImageName.String,
+			Labels:     r.ImageLabels,
+			UploadedAt: r.ImageUploadedAt,
+			PushedAt:   r.ImagePushedAt,
+			CreatedAt:  *r.ImageCreatedAt,
+			UpdatedAt:  *r.ImageUpdatedAt,
+		}
+	}
+
+	return rel
 }
 
 func (db DB) CreateServer(
@@ -43,6 +65,7 @@ func (db DB) CreateServer(
 			UpdatedAt: args.UpdatedAt,
 			ClusterID: new(args.ClusterID),
 			ImageUrl:  args.ImageURL,
+			ImageID:   args.ImageID,
 		}
 
 		if err := q.CreateServer(ctx, params); err != nil {
@@ -61,10 +84,7 @@ func (db DB) CreateServer(
 			}
 		}
 
-		ret, err = toDomainServer(serverRelationsRow{
-			Server:  r.Server,
-			Cluster: r.Cluster,
-		})
+		ret, err = toDomainServer(toServerRelationsRow(r))
 		if err != nil {
 			return fmt.Errorf("to domain: %w", err)
 		}
@@ -93,10 +113,7 @@ func (db DB) ServerByID(ctx context.Context, id string) (server.Server, error) {
 		return server.Server{}, fmt.Errorf("get: %w", err)
 	}
 
-	ret, err := toDomainServer(serverRelationsRow{
-		Server:  r.Server,
-		Cluster: r.Cluster,
-	})
+	ret, err := toDomainServer(toServerRelationsRow(r))
 	if err != nil {
 		return server.Server{}, fmt.Errorf("to domain: %w", err)
 	}
@@ -170,10 +187,7 @@ func (db DB) UpdateServer(
 			}
 		}
 
-		ret, err = toDomainServer(serverRelationsRow{
-			Server:  r.Server,
-			Cluster: r.Cluster,
-		})
+		ret, err = toDomainServer(toServerRelationsRow(r))
 		if err != nil {
 			return fmt.Errorf("to domain: %w", err)
 		}
@@ -201,10 +215,7 @@ func (db DB) DeleteServer(ctx context.Context, id string) (server.Server, error)
 			return fmt.Errorf("update: %w", err)
 		}
 
-		ret, err = toDomainServer(serverRelationsRow{
-			Server:  r.Server,
-			Cluster: r.Cluster,
-		})
+		ret, err = toDomainServer(toServerRelationsRow(r))
 		if err != nil {
 			return fmt.Errorf("to domain: %w", err)
 		}

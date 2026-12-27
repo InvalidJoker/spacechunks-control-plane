@@ -97,7 +97,8 @@ CREATE TABLE public.server (
     image_url text NOT NULL,
     cluster_id uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    image_id uuid
 );
 
 
@@ -142,6 +143,14 @@ ALTER TABLE ONLY public.server
 
 
 --
+-- Name: server server_image_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.server
+    ADD CONSTRAINT server_image_id_fkey FOREIGN KEY (image_id) REFERENCES public.image(id);
+
+
+--
 -- PostgreSQL database dump complete
 --
 
@@ -154,4 +163,5 @@ ALTER TABLE ONLY public.server
 
 INSERT INTO public.schema_migrations (version) VALUES
     ('20261031125720'),
-    ('20261219125801');
+    ('20261219125801'),
+    ('20261220162311');

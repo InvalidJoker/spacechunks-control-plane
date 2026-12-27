@@ -14,6 +14,7 @@ type CreateServerDBArgs struct {
 	Type      ServerType
 	State     ServerState
 	ClusterID string
+	ImageID   *string
 	ImageURL  string
 	CreatedAt time.Time
 	UpdatedAt time.Time

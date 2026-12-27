@@ -136,4 +136,5 @@ type Server struct {
 	ClusterID *string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	ImageID   *string
 }

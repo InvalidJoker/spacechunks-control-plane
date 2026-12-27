@@ -97,9 +97,9 @@ func (q *Queries) CreateImage(ctx context.Context, arg CreateImageParams) error 
 const createServer = `-- name: CreateServer :exec
 
 INSERT INTO server
-    (id, type, name, state, labels, address, port, created_at, updated_at, cluster_id, image_url)
+    (id, type, name, state, labels, address, port, created_at, updated_at, cluster_id, image_url, image_id)
 VALUES
-    ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+    ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 `
 
 type CreateServerParams struct {
@@ -114,14 +114,15 @@ type CreateServerParams struct {
 	UpdatedAt time.Time
 	ClusterID *string
 	ImageUrl  string
+	ImageID   *string
 }
 
 // SERVER
 //
 //	INSERT INTO server
-//	    (id, type, name, state, labels, address, port, created_at, updated_at, cluster_id, image_url)
+//	    (id, type, name, state, labels, address, port, created_at, updated_at, cluster_id, image_url, image_id)
 //	VALUES
-//	    ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+//	    ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 func (q *Queries) CreateServer(ctx context.Context, arg CreateServerParams) error {
 	_, err := q.db.Exec(ctx, createServer,
 		arg.ID,
@@ -135,6 +136,7 @@ func (q *Queries) CreateServer(ctx context.Context, arg CreateServerParams) erro
 		arg.UpdatedAt,
 		arg.ClusterID,
 		arg.ImageUrl,
+		arg.ImageID,
 	)
 	return err
 }
@@ -175,25 +177,50 @@ func (q *Queries) ImageByID(ctx context.Context, id string) (Image, error) {
 
 const serverByID = `-- name: ServerByID :one
 SELECT
-    server.id, server.type, server.name, server.state, server.labels, server.address, server.port, server.image_url, server.cluster_id, server.created_at, server.updated_at,
-    cluster.id, cluster.name, cluster.slots, cluster.data_plane_address, cluster.created_at, cluster.updated_at
+    server.id, server.type, server.name, server.state, server.labels, server.address, server.port, server.image_url, server.cluster_id, server.created_at, server.updated_at, server.image_id,
+    cluster.id, cluster.name, cluster.slots, cluster.data_plane_address, cluster.created_at, cluster.updated_at,
+    -- sqlc does not support embed on left joins
+    image.id AS image_id,
+    image.name AS image_name,
+    image.labels AS image_labels,
+    image.uploaded_at AS image_uploaded_at,
+    image.pushed_at AS image_pushed_at,
+    image.created_at AS image_created_at,
+    image.updated_at AS image_updated_at
 FROM server
     JOIN cluster ON cluster.id = server.cluster_id
+    LEFT JOIN image ON image.id = server.image_id
 WHERE server.id = $1
 `
 
 type ServerByIDRow struct {
-	Server  Server
-	Cluster Cluster
+	Server          Server
+	Cluster         Cluster
+	ImageID         *string
+	ImageName       pgtype.Text
+	ImageLabels     []byte
+	ImageUploadedAt *time.Time
+	ImagePushedAt   *time.Time
+	ImageCreatedAt  *time.Time
+	ImageUpdatedAt  *time.Time
 }
 
 // ServerByID
 //
 //	SELECT
-//	    server.id, server.type, server.name, server.state, server.labels, server.address, server.port, server.image_url, server.cluster_id, server.created_at, server.updated_at,
-//	    cluster.id, cluster.name, cluster.slots, cluster.data_plane_address, cluster.created_at, cluster.updated_at
+//	    server.id, server.type, server.name, server.state, server.labels, server.address, server.port, server.image_url, server.cluster_id, server.created_at, server.updated_at, server.image_id,
+//	    cluster.id, cluster.name, cluster.slots, cluster.data_plane_address, cluster.created_at, cluster.updated_at,
+//	    -- sqlc does not support embed on left joins
+//	    image.id AS image_id,
+//	    image.name AS image_name,
+//	    image.labels AS image_labels,
+//	    image.uploaded_at AS image_uploaded_at,
+//	    image.pushed_at AS image_pushed_at,
+//	    image.created_at AS image_created_at,
+//	    image.updated_at AS image_updated_at
 //	FROM server
 //	    JOIN cluster ON cluster.id = server.cluster_id
+//	    LEFT JOIN image ON image.id = server.image_id
 //	WHERE server.id = $1
 func (q *Queries) ServerByID(ctx context.Context, id string) (ServerByIDRow, error) {
 	row := q.db.QueryRow(ctx, serverByID, id)
@@ -210,12 +237,20 @@ func (q *Queries) ServerByID(ctx context.Context, id string) (ServerByIDRow, err
 		&i.Server.ClusterID,
 		&i.Server.CreatedAt,
 		&i.Server.UpdatedAt,
+		&i.Server.ImageID,
 		&i.Cluster.ID,
 		&i.Cluster.Name,
 		&i.Cluster.Slots,
 		&i.Cluster.DataPlaneAddress,
 		&i.Cluster.CreatedAt,
 		&i.Cluster.UpdatedAt,
+		&i.ImageID,
+		&i.ImageName,
+		&i.ImageLabels,
+		&i.ImageUploadedAt,
+		&i.ImagePushedAt,
+		&i.ImageCreatedAt,
+		&i.ImageUpdatedAt,
 	)
 	return i, err
 }
