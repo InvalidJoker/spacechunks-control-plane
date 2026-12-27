@@ -23,8 +23,6 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-const imageJobQueue = "image_v1"
-
 const (
 	// maxUncompressed guards the decompression step against zip bombs.
 	// also stops people from uploading files larger than 1 GiB uncompressed.
@@ -90,7 +88,7 @@ func (b Backend) SaveImage(ctx context.Context, id string, r io.Reader) error {
 		UpdatedAt:  now,
 	}, &queue.JobInsertConfig{
 		InsertOpts: &river.InsertOpts{
-			Queue: imageJobQueue,
+			Queue: "push_image_v1",
 		},
 		Args: job.PushImage{
 			ImageID: id,

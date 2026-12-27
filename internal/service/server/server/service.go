@@ -74,7 +74,7 @@ func (s Backend) CreateMinigameServer(ctx context.Context, args CreateMinigameSe
 
 	server, err := s.minigameServerRepo.CreateMinigameServer(ctx, dbArgs, &queue.JobInsertConfig{
 		InsertOpts: &river.InsertOpts{
-			Queue: "minigame_server_v1",
+			Queue: "create_minigame_server_v1",
 		},
 		Args: job.CreateMinigameServer{
 			ServerID: dbArgs.ID,
@@ -95,7 +95,7 @@ func (s Backend) DeleteMinigameServer(ctx context.Context, id string) (Minigame,
 		UpdatedAt: time.Now(),
 	}, &queue.JobInsertConfig{
 		InsertOpts: &river.InsertOpts{
-			Queue: "minigame_server_v1",
+			Queue: "delete_minigame_server_v1",
 		},
 		Args: job.DeleteMinigameServer{
 			ServerID: id,
