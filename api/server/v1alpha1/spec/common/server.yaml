@@ -1,0 +1,21 @@
+components:
+  schemas:
+    ServerState:
+      type: string
+      enum:
+        - pending
+        - creating
+        - running
+        - updating
+        - deleting
+        - error
+    ServerNetwork:
+      type: object
+      required:
+        - address
+        - port
+      properties:
+        address:
+          type: string
+        port:
+          type: integer

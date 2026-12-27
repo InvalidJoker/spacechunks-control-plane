@@ -11,7 +11,7 @@ import (
 	"github.com/spacechunks/control-plane/internal/service/server/server"
 )
 
-var _ server.Repository = (*DB)(nil)
+var _ server.MinigameRepository = (*DB)(nil)
 
 type DB struct {
 	logger *slog.Logger

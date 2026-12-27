@@ -16,10 +16,10 @@ const bestCluster = `-- name: BestCluster :one
 
 SELECT
     cluster.id, cluster.name, cluster.slots, cluster.data_plane_address, cluster.created_at, cluster.updated_at,
-    COUNT(server.id) AS server_count
+    COUNT(minigame_server.id) AS server_count
 FROM cluster
-    LEFT JOIN server ON server.cluster_id = cluster.id
-WHERE cluster.slots > (SELECT COUNT(*) FROM server WHERE cluster_id = cluster.id)
+    LEFT JOIN minigame_server ON minigame_server.cluster_id = cluster.id
+WHERE cluster.slots > (SELECT COUNT(*) FROM minigame_server WHERE cluster_id = cluster.id)
 GROUP BY cluster.id
 ORDER BY server_count ASC, random() ASC
 LIMIT 1
@@ -39,10 +39,10 @@ type BestClusterRow struct {
 //
 //	SELECT
 //	    cluster.id, cluster.name, cluster.slots, cluster.data_plane_address, cluster.created_at, cluster.updated_at,
-//	    COUNT(server.id) AS server_count
+//	    COUNT(minigame_server.id) AS server_count
 //	FROM cluster
-//	    LEFT JOIN server ON server.cluster_id = cluster.id
-//	WHERE cluster.slots > (SELECT COUNT(*) FROM server WHERE cluster_id = cluster.id)
+//	    LEFT JOIN minigame_server ON minigame_server.cluster_id = cluster.id
+//	WHERE cluster.slots > (SELECT COUNT(*) FROM minigame_server WHERE cluster_id = cluster.id)
 //	GROUP BY cluster.id
 //	ORDER BY server_count ASC, random() ASC
 //	LIMIT 1
@@ -94,17 +94,16 @@ func (q *Queries) CreateImage(ctx context.Context, arg CreateImageParams) error 
 	return err
 }
 
-const createServer = `-- name: CreateServer :exec
+const createMinigameServer = `-- name: CreateMinigameServer :exec
 
-INSERT INTO server
-    (id, type, name, state, labels, address, port, created_at, updated_at, cluster_id, image_url)
+INSERT INTO minigame_server
+    (id, name, state, labels, address, port, created_at, updated_at, cluster_id, image_url, image_id)
 VALUES
     ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 `
 
-type CreateServerParams struct {
+type CreateMinigameServerParams struct {
 	ID        string
-	Type      ServerType
 	Name      string
 	State     ServerState
 	Labels    []byte
@@ -114,18 +113,18 @@ type CreateServerParams struct {
 	UpdatedAt time.Time
 	ClusterID *string
 	ImageUrl  string
+	ImageID   string
 }
 
 // SERVER
 //
-//	INSERT INTO server
-//	    (id, type, name, state, labels, address, port, created_at, updated_at, cluster_id, image_url)
+//	INSERT INTO minigame_server
+//	    (id, name, state, labels, address, port, created_at, updated_at, cluster_id, image_url, image_id)
 //	VALUES
 //	    ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-func (q *Queries) CreateServer(ctx context.Context, arg CreateServerParams) error {
-	_, err := q.db.Exec(ctx, createServer,
+func (q *Queries) CreateMinigameServer(ctx context.Context, arg CreateMinigameServerParams) error {
+	_, err := q.db.Exec(ctx, createMinigameServer,
 		arg.ID,
-		arg.Type,
 		arg.Name,
 		arg.State,
 		arg.Labels,
@@ -135,19 +134,20 @@ func (q *Queries) CreateServer(ctx context.Context, arg CreateServerParams) erro
 		arg.UpdatedAt,
 		arg.ClusterID,
 		arg.ImageUrl,
+		arg.ImageID,
 	)
 	return err
 }
 
-const deleteServer = `-- name: DeleteServer :exec
-DELETE FROM server WHERE id = $1
+const deleteMinigameServer = `-- name: DeleteMinigameServer :exec
+DELETE FROM minigame_server WHERE id = $1
 `
 
-// DeleteServer
+// DeleteMinigameServer
 //
-//	DELETE FROM server WHERE id = $1
-func (q *Queries) DeleteServer(ctx context.Context, id string) error {
-	_, err := q.db.Exec(ctx, deleteServer, id)
+//	DELETE FROM minigame_server WHERE id = $1
+func (q *Queries) DeleteMinigameServer(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, deleteMinigameServer, id)
 	return err
 }
 
@@ -173,49 +173,61 @@ func (q *Queries) ImageByID(ctx context.Context, id string) (Image, error) {
 	return i, err
 }
 
-const serverByID = `-- name: ServerByID :one
+const minigameServerByID = `-- name: MinigameServerByID :one
 SELECT
-    server.id, server.type, server.name, server.state, server.labels, server.address, server.port, server.image_url, server.cluster_id, server.created_at, server.updated_at,
-    cluster.id, cluster.name, cluster.slots, cluster.data_plane_address, cluster.created_at, cluster.updated_at
-FROM server
-    JOIN cluster ON cluster.id = server.cluster_id
-WHERE server.id = $1
+    minigame_server.id, minigame_server.name, minigame_server.state, minigame_server.labels, minigame_server.address, minigame_server.port, minigame_server.image_url, minigame_server.cluster_id, minigame_server.created_at, minigame_server.updated_at, minigame_server.image_id,
+    cluster.id, cluster.name, cluster.slots, cluster.data_plane_address, cluster.created_at, cluster.updated_at,
+    image.id, image.name, image.labels, image.uploaded_at, image.pushed_at, image.created_at, image.updated_at
+FROM minigame_server
+    JOIN cluster ON cluster.id = minigame_server.cluster_id
+    JOIN image ON image.id = minigame_server.image_id
+WHERE minigame_server.id = $1
 `
 
-type ServerByIDRow struct {
-	Server  Server
-	Cluster Cluster
+type MinigameServerByIDRow struct {
+	MinigameServer MinigameServer
+	Cluster        Cluster
+	Image          Image
 }
 
-// ServerByID
+// MinigameServerByID
 //
 //	SELECT
-//	    server.id, server.type, server.name, server.state, server.labels, server.address, server.port, server.image_url, server.cluster_id, server.created_at, server.updated_at,
-//	    cluster.id, cluster.name, cluster.slots, cluster.data_plane_address, cluster.created_at, cluster.updated_at
-//	FROM server
-//	    JOIN cluster ON cluster.id = server.cluster_id
-//	WHERE server.id = $1
-func (q *Queries) ServerByID(ctx context.Context, id string) (ServerByIDRow, error) {
-	row := q.db.QueryRow(ctx, serverByID, id)
-	var i ServerByIDRow
+//	    minigame_server.id, minigame_server.name, minigame_server.state, minigame_server.labels, minigame_server.address, minigame_server.port, minigame_server.image_url, minigame_server.cluster_id, minigame_server.created_at, minigame_server.updated_at, minigame_server.image_id,
+//	    cluster.id, cluster.name, cluster.slots, cluster.data_plane_address, cluster.created_at, cluster.updated_at,
+//	    image.id, image.name, image.labels, image.uploaded_at, image.pushed_at, image.created_at, image.updated_at
+//	FROM minigame_server
+//	    JOIN cluster ON cluster.id = minigame_server.cluster_id
+//	    JOIN image ON image.id = minigame_server.image_id
+//	WHERE minigame_server.id = $1
+func (q *Queries) MinigameServerByID(ctx context.Context, id string) (MinigameServerByIDRow, error) {
+	row := q.db.QueryRow(ctx, minigameServerByID, id)
+	var i MinigameServerByIDRow
 	err := row.Scan(
-		&i.Server.ID,
-		&i.Server.Type,
-		&i.Server.Name,
-		&i.Server.State,
-		&i.Server.Labels,
-		&i.Server.Address,
-		&i.Server.Port,
-		&i.Server.ImageUrl,
-		&i.Server.ClusterID,
-		&i.Server.CreatedAt,
-		&i.Server.UpdatedAt,
+		&i.MinigameServer.ID,
+		&i.MinigameServer.Name,
+		&i.MinigameServer.State,
+		&i.MinigameServer.Labels,
+		&i.MinigameServer.Address,
+		&i.MinigameServer.Port,
+		&i.MinigameServer.ImageUrl,
+		&i.MinigameServer.ClusterID,
+		&i.MinigameServer.CreatedAt,
+		&i.MinigameServer.UpdatedAt,
+		&i.MinigameServer.ImageID,
 		&i.Cluster.ID,
 		&i.Cluster.Name,
 		&i.Cluster.Slots,
 		&i.Cluster.DataPlaneAddress,
 		&i.Cluster.CreatedAt,
 		&i.Cluster.UpdatedAt,
+		&i.Image.ID,
+		&i.Image.Name,
+		&i.Image.Labels,
+		&i.Image.UploadedAt,
+		&i.Image.PushedAt,
+		&i.Image.CreatedAt,
+		&i.Image.UpdatedAt,
 	)
 	return i, err
 }
@@ -253,44 +265,36 @@ func (q *Queries) UpdateImage(ctx context.Context, arg UpdateImageParams) error 
 }
 
 const updateServer = `-- name: UpdateServer :exec
-UPDATE server SET
-    name = $1,
-    labels = $2,
-    address = $3,
-    port = $4,
-    updated_at = $5,
-    state = $6
-WHERE id = $7
+UPDATE minigame_server SET
+    state = $1,
+    address = $2,
+    port = $3,
+    updated_at = $4
+WHERE id = $5
 `
 
 type UpdateServerParams struct {
-	Name      string
-	Labels    []byte
+	State     ServerState
 	Address   *string
 	Port      pgtype.Int4
 	UpdatedAt time.Time
-	State     ServerState
 	ID        string
 }
 
 // UpdateServer
 //
-//	UPDATE server SET
-//	    name = $1,
-//	    labels = $2,
-//	    address = $3,
-//	    port = $4,
-//	    updated_at = $5,
-//	    state = $6
-//	WHERE id = $7
+//	UPDATE minigame_server SET
+//	    state = $1,
+//	    address = $2,
+//	    port = $3,
+//	    updated_at = $4
+//	WHERE id = $5
 func (q *Queries) UpdateServer(ctx context.Context, arg UpdateServerParams) error {
 	_, err := q.db.Exec(ctx, updateServer,
-		arg.Name,
-		arg.Labels,
+		arg.State,
 		arg.Address,
 		arg.Port,
 		arg.UpdatedAt,
-		arg.State,
 		arg.ID,
 	)
 	return err

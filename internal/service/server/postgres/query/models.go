@@ -58,49 +58,6 @@ func (ns NullServerState) Value() (driver.Value, error) {
 	return string(ns.ServerState), nil
 }
 
-type ServerType string
-
-const (
-	ServerTypeEPHEMERAL  ServerType = "EPHEMERAL"
-	ServerTypePERSISTENT ServerType = "PERSISTENT"
-	ServerTypeMINIGAME   ServerType = "MINIGAME"
-)
-
-func (e *ServerType) Scan(src interface{}) error {
-	switch s := src.(type) {
-	case []byte:
-		*e = ServerType(s)
-	case string:
-		*e = ServerType(s)
-	default:
-		return fmt.Errorf("unsupported scan type for ServerType: %T", src)
-	}
-	return nil
-}
-
-type NullServerType struct {
-	ServerType ServerType
-	Valid      bool // Valid is true if ServerType is not NULL
-}
-
-// Scan implements the Scanner interface.
-func (ns *NullServerType) Scan(value interface{}) error {
-	if value == nil {
-		ns.ServerType, ns.Valid = "", false
-		return nil
-	}
-	ns.Valid = true
-	return ns.ServerType.Scan(value)
-}
-
-// Value implements the driver Valuer interface.
-func (ns NullServerType) Value() (driver.Value, error) {
-	if !ns.Valid {
-		return nil, nil
-	}
-	return string(ns.ServerType), nil
-}
-
 type Cluster struct {
 	ID               string
 	Name             string
@@ -120,13 +77,8 @@ type Image struct {
 	UpdatedAt  time.Time
 }
 
-type SchemaMigration struct {
-	Version string
-}
-
-type Server struct {
+type MinigameServer struct {
 	ID        string
-	Type      ServerType
 	Name      string
 	State     ServerState
 	Labels    []byte
@@ -136,4 +88,9 @@ type Server struct {
 	ClusterID *string
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	ImageID   string
+}
+
+type SchemaMigration struct {
+	Version string
 }

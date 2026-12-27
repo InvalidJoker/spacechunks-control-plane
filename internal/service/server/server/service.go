@@ -19,8 +19,8 @@ type CreateMinigameServerArgs struct {
 	Name      string
 	Labels    map[string]string
 	Image     string
+	ImageID   string
 	// flavor
-	// image
 }
 
 type DeleteMinigameServerArgs struct {
@@ -30,24 +30,24 @@ type DeleteMinigameServerArgs struct {
 }
 
 type Service interface {
-	CreateMinigameServer(ctx context.Context, args CreateMinigameServerArgs) (Server, jobsvc.Job, error)
-	DeleteMinigameServer(ctx context.Context, args DeleteMinigameServerArgs) (Server, *jobsvc.Job, error)
-	ServerByID(ctx context.Context, id string) (Server, error)
+	CreateMinigameServer(ctx context.Context, args CreateMinigameServerArgs) (Minigame, jobsvc.Job, error)
+	DeleteMinigameServer(ctx context.Context, args DeleteMinigameServerArgs) (Minigame, *jobsvc.Job, error)
+	MinigameServerByID(ctx context.Context, id string) (Minigame, error)
 }
 
 type Backend struct {
-	logger      *slog.Logger
-	serverRepo  Repository
-	clusterRepo kube.ClusterRepository
-	clusterSet  kube.ClusterSet
-	namespace   string
-	q           *queue.RiverClient
-	jobService  jobsvc.Service
+	logger             *slog.Logger
+	minigameServerRepo MinigameRepository
+	clusterRepo        kube.ClusterRepository
+	clusterSet         kube.ClusterSet
+	namespace          string
+	q                  *queue.RiverClient
+	jobService         jobsvc.Service
 }
 
 func NewService(
 	logger *slog.Logger,
-	serverRepo Repository,
+	serverRepo MinigameRepository,
 	clusterRepo kube.ClusterRepository,
 	clusterSet kube.ClusterSet,
 	namespace string,
@@ -55,20 +55,20 @@ func NewService(
 	jobService jobsvc.Service,
 ) *Backend {
 	return &Backend{
-		logger:      logger,
-		serverRepo:  serverRepo,
-		clusterRepo: clusterRepo,
-		clusterSet:  clusterSet,
-		namespace:   namespace,
-		q:           q,
-		jobService:  jobService,
+		logger:             logger,
+		minigameServerRepo: serverRepo,
+		clusterRepo:        clusterRepo,
+		clusterSet:         clusterSet,
+		namespace:          namespace,
+		q:                  q,
+		jobService:         jobService,
 	}
 }
 
-func (s Backend) CreateMinigameServer(ctx context.Context, args CreateMinigameServerArgs) (Server, jobsvc.Job, error) {
+func (s Backend) CreateMinigameServer(ctx context.Context, args CreateMinigameServerArgs) (Minigame, jobsvc.Job, error) {
 	cluster, err := s.clusterRepo.BestCluster(ctx)
 	if err != nil {
-		return Server{}, jobsvc.Job{}, fmt.Errorf("best cluster: %w", err)
+		return Minigame{}, jobsvc.Job{}, fmt.Errorf("best cluster: %w", err)
 	}
 
 	serverID := uuid.NewV7().String()
@@ -79,24 +79,24 @@ func (s Backend) CreateMinigameServer(ctx context.Context, args CreateMinigameSe
 		ResourceID: serverID,
 	})
 	if err != nil {
-		return Server{}, jobsvc.Job{}, fmt.Errorf("create job: %w", err)
+		return Minigame{}, jobsvc.Job{}, fmt.Errorf("create job: %w", err)
 	}
 
-	dbArgs := CreateServerDBArgs{
+	dbArgs := CreateMinigameServerDBArgs{
 		ID:        serverID,
 		Name:      args.Name,
 		ClusterID: cluster.ID,
 		Labels:    args.Labels,
-		Type:      ServerTypeMinigame,
 		State:     ServerStateCreating,
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),
 		ImageURL:  args.Image,
+		ImageID:   args.ImageID,
 	}
 
-	server, err := s.serverRepo.CreateServer(ctx, dbArgs, &queue.JobInsertConfig{
+	server, err := s.minigameServerRepo.CreateMinigameServer(ctx, dbArgs, &queue.JobInsertConfig{
 		InsertOpts: &river.InsertOpts{
-			Queue: "minigame_server_v1",
+			Queue: "create_minigame_server_v1",
 		},
 		Args: job.CreateMinigameServer{
 			ServerID: dbArgs.ID,
@@ -106,13 +106,13 @@ func (s Backend) CreateMinigameServer(ctx context.Context, args CreateMinigameSe
 	})
 	if err != nil {
 		s.failJob(ctx, j.ID, "server creation failed")
-		return Server{}, jobsvc.Job{}, fmt.Errorf("create: %w", err)
+		return Minigame{}, jobsvc.Job{}, fmt.Errorf("create: %w", err)
 	}
 
 	return server, j, nil
 }
 
-func (s Backend) DeleteMinigameServer(ctx context.Context, args DeleteMinigameServerArgs) (Server, *jobsvc.Job, error) {
+func (s Backend) DeleteMinigameServer(ctx context.Context, args DeleteMinigameServerArgs) (Minigame, *jobsvc.Job, error) {
 	var (
 		j       *jobsvc.Job
 		jobArgs = job.DeleteMinigameServer{
@@ -127,19 +127,19 @@ func (s Backend) DeleteMinigameServer(ctx context.Context, args DeleteMinigameSe
 			ResourceID: args.ID,
 		})
 		if err != nil {
-			return Server{}, nil, fmt.Errorf("create job: %w", err)
+			return Minigame{}, nil, fmt.Errorf("create job: %w", err)
 		}
 		j = &created
 		jobArgs.JobID = created.ID
 	}
 
-	serv, err := s.serverRepo.UpdateServer(ctx, UpdateServerDBArgs{
+	serv, err := s.minigameServerRepo.UpdateMinigameServer(ctx, UpdateMinigameServerDBArgs{
 		ID:        args.ID,
 		State:     new(ServerStateDeleting),
 		UpdatedAt: time.Now(),
 	}, &queue.JobInsertConfig{
 		InsertOpts: &river.InsertOpts{
-			Queue: "minigame_server_v1",
+			Queue: "delete_minigame_server_v1",
 		},
 		Args: jobArgs,
 		Fn:   s.q.InsertJobTX,
@@ -148,14 +148,14 @@ func (s Backend) DeleteMinigameServer(ctx context.Context, args DeleteMinigameSe
 		if j != nil {
 			s.failJob(ctx, j.ID, "server deletion failed")
 		}
-		return Server{}, nil, err
+		return Minigame{}, nil, err
 	}
 
 	return serv, j, nil
 }
 
-func (s Backend) ServerByID(ctx context.Context, id string) (Server, error) {
-	return s.serverRepo.ServerByID(ctx, id)
+func (s Backend) MinigameServerByID(ctx context.Context, id string) (Minigame, error) {
+	return s.minigameServerRepo.MinigameServerByID(ctx, id)
 }
 
 // failJob marks the job as failed if the operation it tracks could not be enqueued.

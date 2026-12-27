@@ -17,23 +17,23 @@ import (
 var errRepo = errors.New("repo failed")
 
 type failingServerRepo struct {
-	server.Repository
+	server.MinigameRepository
 }
 
-func (failingServerRepo) CreateServer(
+func (failingServerRepo) CreateMinigameServer(
 	context.Context,
-	server.CreateServerDBArgs,
+	server.CreateMinigameServerDBArgs,
 	*queue.JobInsertConfig,
-) (server.Server, error) {
-	return server.Server{}, errRepo
+) (server.Minigame, error) {
+	return server.Minigame{}, errRepo
 }
 
-func (failingServerRepo) UpdateServer(
+func (failingServerRepo) UpdateMinigameServer(
 	context.Context,
-	server.UpdateServerDBArgs,
+	server.UpdateMinigameServerDBArgs,
 	*queue.JobInsertConfig,
-) (server.Server, error) {
-	return server.Server{}, errRepo
+) (server.Minigame, error) {
+	return server.Minigame{}, errRepo
 }
 
 type clusterRepo struct {

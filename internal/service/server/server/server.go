@@ -3,6 +3,7 @@ package server
 import (
 	"time"
 
+	"github.com/spacechunks/control-plane/internal/service/server/image"
 	"github.com/spacechunks/control-plane/internal/service/server/kube"
 )
 
@@ -20,23 +21,11 @@ func (s ServerState) String() string {
 	return string(s)
 }
 
-type ServerType string
-
-const (
-	ServerTypeEphemeral  = "ephemeral"
-	ServerTypePersistent = "persistent"
-	ServerTypeMinigame   = "minigame"
-)
-
-func (t ServerType) String() string {
-	return string(t)
-}
-
-type Server struct {
+type Minigame struct {
 	ID        string
 	Name      string
-	Type      ServerType
 	Labels    map[string]string
+	Image     image.Image
 	Network   *Network
 	State     ServerState
 	Cluster   kube.Cluster

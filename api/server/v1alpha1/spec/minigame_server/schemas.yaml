@@ -1,0 +1,66 @@
+components:
+  schemas:
+    MinigameServer:
+      type: object
+      required:
+        - id
+        - name
+        - state
+        - flavorId
+        - imageId
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        state:
+          $ref: '#/components/schemas/ServerState'
+        flavorId:
+          type: string
+        imageId:
+          type: string
+        network:
+          $ref: '#/components/schemas/ServerNetwork'
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+
+    #
+    # REQUESTS
+    #
+
+    CreateMinigameServerRequest:
+      type: object
+      required:
+        - type
+        - name
+        - flavorId
+        - imageId
+      properties:
+        type:
+          type: string
+          enum:
+            - minigame
+        name:
+          type: string
+        flavorId:
+          type: string
+        imageId:
+          type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+
+    #
+    # RESPONSES
+    #
+
+    GetMinigameServerResponse:
+      type: object
+      required:
+        - minigameServer
+      properties:
+        minigameServer:
+          $ref: '#/components/schemas/MinigameServer'

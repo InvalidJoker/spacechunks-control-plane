@@ -5,13 +5,12 @@ import (
 	"github.com/spacechunks/control-plane/internal/service/server/server"
 )
 
-func ServerToTransport(s server.Server) serverv1alpha1.Server {
-	ret := serverv1alpha1.Server{
+func MinigameServerToTransport(s server.Minigame) serverv1alpha1.MinigameServer {
+	ret := serverv1alpha1.MinigameServer{
 		Id:     s.ID,
 		Name:   s.Name,
 		Labels: new(s.Labels),
 		State:  serverv1alpha1.ServerState(s.State),
-		Type:   serverv1alpha1.ServerType(s.Type),
 	}
 
 	if s.Network != nil {

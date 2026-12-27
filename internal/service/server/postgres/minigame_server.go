@@ -14,17 +14,18 @@ import (
 	"github.com/speakeasy-api/openapi/errors"
 )
 
-type serverRelationsRow struct {
-	Server  query.Server
+type minigameServerRelationsRow struct {
+	Server  query.MinigameServer
 	Cluster query.Cluster
+	Image   query.Image
 }
 
-func (db DB) CreateServer(
+func (db DB) CreateMinigameServer(
 	ctx context.Context,
-	args server.CreateServerDBArgs,
+	args server.CreateMinigameServerDBArgs,
 	jobCfg *queue.JobInsertConfig,
-) (server.Server, error) {
-	var ret server.Server
+) (server.Minigame, error) {
+	var ret server.Minigame
 
 	err := db.doTX(ctx, func(tx pgx.Tx, q *query.Queries) error {
 		var labels []byte
@@ -33,9 +34,8 @@ func (db DB) CreateServer(
 			return fmt.Errorf("marshal labels: %w", err)
 		}
 
-		params := query.CreateServerParams{
+		params := query.CreateMinigameServerParams{
 			ID:        args.ID,
-			Type:      query.ServerType(strings.ToUpper(args.Type.String())),
 			Name:      args.Name,
 			State:     query.ServerState(strings.ToUpper(args.State.String())),
 			Labels:    labels,
@@ -43,13 +43,14 @@ func (db DB) CreateServer(
 			UpdatedAt: args.UpdatedAt,
 			ClusterID: new(args.ClusterID),
 			ImageUrl:  args.ImageURL,
+			ImageID:   args.ImageID,
 		}
 
-		if err := q.CreateServer(ctx, params); err != nil {
+		if err := q.CreateMinigameServer(ctx, params); err != nil {
 			return fmt.Errorf("create: %w", err)
 		}
 
-		r, err := q.ServerByID(ctx, args.ID)
+		r, err := q.MinigameServerByID(ctx, args.ID)
 		if err != nil {
 			return fmt.Errorf("server by id: %w", err)
 		}
@@ -61,9 +62,10 @@ func (db DB) CreateServer(
 			}
 		}
 
-		ret, err = toDomainServer(serverRelationsRow{
-			Server:  r.Server,
+		ret, err = toDomainServer(minigameServerRelationsRow{
+			Server:  r.MinigameServer,
 			Cluster: r.Cluster,
+			Image:   r.Image,
 		})
 		if err != nil {
 			return fmt.Errorf("to domain: %w", err)
@@ -72,47 +74,48 @@ func (db DB) CreateServer(
 		return nil
 	})
 	if err != nil {
-		return server.Server{}, err
+		return server.Minigame{}, err
 	}
 
 	return ret, nil
 }
 
-func (db DB) ServerByID(ctx context.Context, id string) (server.Server, error) {
+func (db DB) MinigameServerByID(ctx context.Context, id string) (server.Minigame, error) {
 	release, q, err := db.queries(ctx)
 	if err != nil {
-		return server.Server{}, fmt.Errorf("queries: %w", err)
+		return server.Minigame{}, fmt.Errorf("queries: %w", err)
 	}
 	defer release()
 
-	r, err := q.ServerByID(ctx, id)
+	r, err := q.MinigameServerByID(ctx, id)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			return server.Server{}, server.ErrServerNotFound
+			return server.Minigame{}, server.ErrServerNotFound
 		}
-		return server.Server{}, fmt.Errorf("get: %w", err)
+		return server.Minigame{}, fmt.Errorf("get: %w", err)
 	}
 
-	ret, err := toDomainServer(serverRelationsRow{
-		Server:  r.Server,
+	ret, err := toDomainServer(minigameServerRelationsRow{
+		Server:  r.MinigameServer,
 		Cluster: r.Cluster,
+		Image:   r.Image,
 	})
 	if err != nil {
-		return server.Server{}, fmt.Errorf("to domain: %w", err)
+		return server.Minigame{}, fmt.Errorf("to domain: %w", err)
 	}
 
 	return ret, nil
 }
 
-func (db DB) UpdateServer(
+func (db DB) UpdateMinigameServer(
 	ctx context.Context,
-	args server.UpdateServerDBArgs,
+	args server.UpdateMinigameServerDBArgs,
 	jobCfg *queue.JobInsertConfig,
-) (server.Server, error) {
-	var ret server.Server
+) (server.Minigame, error) {
+	var ret server.Minigame
 
 	if err := db.doTX(ctx, func(tx pgx.Tx, q *query.Queries) error {
-		old, err := q.ServerByID(ctx, args.ID)
+		old, err := q.MinigameServerByID(ctx, args.ID)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return server.ErrServerNotFound
@@ -121,21 +124,15 @@ func (db DB) UpdateServer(
 		}
 
 		update := query.UpdateServerParams{
-			Name:      old.Server.Name,
-			Labels:    old.Server.Labels,
-			Address:   old.Server.Address,
-			Port:      old.Server.Port,
+			ID:        old.MinigameServer.ID,
+			State:     old.MinigameServer.State,
+			Address:   old.MinigameServer.Address,
+			Port:      old.MinigameServer.Port,
 			UpdatedAt: args.UpdatedAt,
-			ID:        old.Server.ID,
-			State:     old.Server.State,
 		}
 
 		if args.State != nil {
 			update.State = query.ServerState(strings.ToUpper(args.State.String()))
-		}
-
-		if args.Name != nil {
-			update.Name = *args.Name
 		}
 
 		if args.Network != nil {
@@ -146,19 +143,11 @@ func (db DB) UpdateServer(
 			}
 		}
 
-		if args.Labels != nil {
-			labels, err := json.Marshal(args.Labels)
-			if err != nil {
-				return fmt.Errorf("marshal labels: %w", err)
-			}
-			update.Labels = labels
-		}
-
 		if err := q.UpdateServer(ctx, update); err != nil {
 			return fmt.Errorf("update: %w", err)
 		}
 
-		r, err := q.ServerByID(ctx, args.ID)
+		r, err := q.MinigameServerByID(ctx, args.ID)
 		if err != nil {
 			return fmt.Errorf("server by id after update: %w", err)
 		}
@@ -170,9 +159,10 @@ func (db DB) UpdateServer(
 			}
 		}
 
-		ret, err = toDomainServer(serverRelationsRow{
-			Server:  r.Server,
+		ret, err = toDomainServer(minigameServerRelationsRow{
+			Server:  r.MinigameServer,
 			Cluster: r.Cluster,
+			Image:   r.Image,
 		})
 		if err != nil {
 			return fmt.Errorf("to domain: %w", err)
@@ -180,16 +170,16 @@ func (db DB) UpdateServer(
 
 		return nil
 	}); err != nil {
-		return server.Server{}, err
+		return server.Minigame{}, err
 	}
 
 	return ret, nil
 }
 
-func (db DB) DeleteServer(ctx context.Context, id string) (server.Server, error) {
-	var ret server.Server
+func (db DB) DeleteMinigameServer(ctx context.Context, id string) (server.Minigame, error) {
+	var ret server.Minigame
 	if err := db.doTX(ctx, func(tx pgx.Tx, q *query.Queries) error {
-		r, err := q.ServerByID(ctx, id)
+		r, err := q.MinigameServerByID(ctx, id)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return server.ErrServerNotFound
@@ -197,13 +187,14 @@ func (db DB) DeleteServer(ctx context.Context, id string) (server.Server, error)
 			return fmt.Errorf("server by id: %w", err)
 		}
 
-		if err := q.DeleteServer(ctx, id); err != nil {
+		if err := q.DeleteMinigameServer(ctx, id); err != nil {
 			return fmt.Errorf("update: %w", err)
 		}
 
-		ret, err = toDomainServer(serverRelationsRow{
-			Server:  r.Server,
+		ret, err = toDomainServer(minigameServerRelationsRow{
+			Server:  r.MinigameServer,
 			Cluster: r.Cluster,
+			Image:   r.Image,
 		})
 		if err != nil {
 			return fmt.Errorf("to domain: %w", err)
@@ -211,7 +202,7 @@ func (db DB) DeleteServer(ctx context.Context, id string) (server.Server, error)
 
 		return nil
 	}); err != nil {
-		return server.Server{}, err
+		return server.Minigame{}, err
 	}
 
 	return ret, nil

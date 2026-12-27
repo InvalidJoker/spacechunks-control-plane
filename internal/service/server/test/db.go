@@ -13,12 +13,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func InsertServers(t *testing.T, servers ...server.Server) {
+func InsertServers(t *testing.T, servers ...server.Minigame) {
 	var (
 		ctx = context.Background()
 		q   = `
-INSERT INTO server
-    (id, type, name, state, labels,created_at, updated_at, cluster_id, image_url)
+INSERT INTO minigame_server
+    (id, name, state, labels, created_at, updated_at, cluster_id, image_url, image_id)
 VALUES
     ($1, $2, $3, $4, $5, $6, $7, $8, $9);
 `
@@ -30,7 +30,6 @@ VALUES
 			ctx,
 			q,
 			s.ID,
-			strings.ToUpper(s.Type.String()),
 			s.Name,
 			strings.ToUpper(s.State.String()),
 			s.Labels,
@@ -38,13 +37,14 @@ VALUES
 			s.UpdatedAt,
 			s.Cluster.ID,
 			s.ImageURL,
+			s.Image.ID,
 		)
 		require.NoError(t, err)
 
 		if s.Network != nil {
 			_, err := conn.Exec(
 				ctx,
-				"UPDATE server SET address = $1, port = $2 WHERE id = $3",
+				"UPDATE minigame_server SET address = $1, port = $2 WHERE id = $3",
 				s.Network.Addr,
 				s.Network.Port,
 				s.ID,

@@ -18,31 +18,32 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestCreateServer(t *testing.T) {
+func TestCreateMinigameServer(t *testing.T) {
 	t.Parallel()
 
 	var (
 		ctx      = context.Background()
 		pg       = runDB(t)
-		expected = fixture.Server(func(s *server.Server) {
+		called   = false
+		expected = fixture.Server(func(s *server.Minigame) {
 			s.Network = nil
 		})
-		called = false
 	)
 
-	args := server.CreateServerDBArgs{
+	test.InsertClusters(t, fixture.Cluster())
+	test.InsertImages(t, expected.Image)
+
+	args := server.CreateMinigameServerDBArgs{
 		ID:        expected.ID,
 		Name:      expected.Name,
-		Type:      expected.Type,
 		State:     expected.State,
 		Labels:    expected.Labels,
 		ClusterID: fixture.Cluster().ID,
+		ImageID:   expected.Image.ID,
 		ImageURL:  expected.ImageURL,
 		CreatedAt: expected.CreatedAt,
 		UpdatedAt: expected.UpdatedAt,
 	}
-
-	test.InsertClusters(t, fixture.Cluster())
 
 	jobCfg := queue.JobInsertConfig{
 		InsertOpts: nil,
@@ -53,7 +54,7 @@ func TestCreateServer(t *testing.T) {
 		},
 	}
 
-	actual, err := pg.CreateServer(ctx, args, &jobCfg)
+	actual, err := pg.CreateMinigameServer(ctx, args, &jobCfg)
 	require.NoError(t, err)
 
 	if d := cmp.Diff(expected, actual, cmpopts.EquateComparable(netip.Addr{})); d != "" {
@@ -63,7 +64,7 @@ func TestCreateServer(t *testing.T) {
 	require.True(t, called)
 }
 
-func TestServerByID(t *testing.T) {
+func TestMinigameServerByID(t *testing.T) {
 	t.Parallel()
 
 	var (
@@ -72,21 +73,11 @@ func TestServerByID(t *testing.T) {
 		expected = fixture.Server()
 	)
 
-	args := server.CreateServerDBArgs{
-		ID:        expected.ID,
-		Name:      expected.Name,
-		Type:      expected.Type,
-		State:     expected.State,
-		Labels:    expected.Labels,
-		CreatedAt: expected.CreatedAt,
-		UpdatedAt: expected.UpdatedAt,
-		ImageURL:  expected.ImageURL,
-	}
-
 	test.InsertClusters(t, fixture.Cluster())
+	test.InsertImages(t, expected.Image)
 	test.InsertServers(t, expected)
 
-	actual, err := pg.ServerByID(ctx, args.ID)
+	actual, err := pg.MinigameServerByID(ctx, expected.ID)
 	require.NoError(t, err)
 
 	if d := cmp.Diff(expected, actual, cmpopts.EquateComparable(netip.Addr{})); d != "" {
@@ -94,40 +85,16 @@ func TestServerByID(t *testing.T) {
 	}
 }
 
-func TestUpdateServer(t *testing.T) {
+func TestUpdateMinigameServer(t *testing.T) {
 	now := time.Now()
 	tc := []struct {
 		name     string
-		args     server.UpdateServerDBArgs
-		expected server.Server
+		args     server.UpdateMinigameServerDBArgs
+		expected server.Minigame
 	}{
 		{
-			name: "update name",
-			args: server.UpdateServerDBArgs{
-				ID:        fixture.Server().ID,
-				Name:      new("new-name"),
-				UpdatedAt: now,
-			},
-			expected: fixture.Server(func(s *server.Server) {
-				s.Name = "new-name"
-				s.UpdatedAt = now
-			}),
-		},
-		{
-			name: "update labels",
-			args: server.UpdateServerDBArgs{
-				ID:        fixture.Server().ID,
-				Labels:    map[string]string{"new": "labels"},
-				UpdatedAt: now,
-			},
-			expected: fixture.Server(func(s *server.Server) {
-				s.Labels = map[string]string{"new": "labels"}
-				s.UpdatedAt = now
-			}),
-		},
-		{
 			name: "update network",
-			args: server.UpdateServerDBArgs{
+			args: server.UpdateMinigameServerDBArgs{
 				ID: fixture.Server().ID,
 				Network: &server.Network{
 					Addr: "new",
@@ -135,7 +102,7 @@ func TestUpdateServer(t *testing.T) {
 				},
 				UpdatedAt: now,
 			},
-			expected: fixture.Server(func(s *server.Server) {
+			expected: fixture.Server(func(s *server.Minigame) {
 				s.Network = &server.Network{
 					Addr: "new",
 					Port: 1337,
@@ -144,11 +111,21 @@ func TestUpdateServer(t *testing.T) {
 			}),
 		},
 		{
+			name: "update state",
+			args: server.UpdateMinigameServerDBArgs{
+				ID:        fixture.Server().ID,
+				State:     new(server.ServerStateDeleting),
+				UpdatedAt: now,
+			},
+			expected: fixture.Server(func(s *server.Minigame) {
+				s.State = server.ServerStateDeleting
+				s.UpdatedAt = now
+			}),
+		},
+		{
 			name: "update all",
-			args: server.UpdateServerDBArgs{
-				ID:     fixture.Server().ID,
-				Name:   new("new-name"),
-				Labels: map[string]string{"2": "3"},
+			args: server.UpdateMinigameServerDBArgs{
+				ID: fixture.Server().ID,
 				Network: &server.Network{
 					Addr: "new",
 					Port: 1337,
@@ -156,25 +133,11 @@ func TestUpdateServer(t *testing.T) {
 				State:     new(server.ServerStateDeleting),
 				UpdatedAt: now,
 			},
-			expected: fixture.Server(func(s *server.Server) {
-				s.Name = "new-name"
-				s.Labels = map[string]string{"2": "3"}
+			expected: fixture.Server(func(s *server.Minigame) {
 				s.Network = &server.Network{
 					Addr: "new",
 					Port: 1337,
 				}
-				s.State = server.ServerStateDeleting
-				s.UpdatedAt = now
-			}),
-		},
-		{
-			name: "update state",
-			args: server.UpdateServerDBArgs{
-				ID:        fixture.Server().ID,
-				State:     new(server.ServerStateDeleting),
-				UpdatedAt: now,
-			},
-			expected: fixture.Server(func(s *server.Server) {
 				s.State = server.ServerStateDeleting
 				s.UpdatedAt = now
 			}),
@@ -190,6 +153,7 @@ func TestUpdateServer(t *testing.T) {
 			)
 
 			test.InsertClusters(t, fixture.Cluster())
+			test.InsertImages(t, fixture.Image())
 			test.InsertServers(t, fixture.Server())
 
 			jobCfg := queue.JobInsertConfig{
@@ -201,7 +165,7 @@ func TestUpdateServer(t *testing.T) {
 				},
 			}
 
-			actual, err := pg.UpdateServer(ctx, tt.args, &jobCfg)
+			actual, err := pg.UpdateMinigameServer(ctx, tt.args, &jobCfg)
 			require.NoError(t, err)
 
 			require.True(t, called)
@@ -213,7 +177,7 @@ func TestUpdateServer(t *testing.T) {
 	}
 }
 
-func TestDeleteServer(t *testing.T) {
+func TestDeleteMinigameServer(t *testing.T) {
 	t.Parallel()
 	var (
 		ctx      = context.Background()
@@ -222,15 +186,16 @@ func TestDeleteServer(t *testing.T) {
 	)
 
 	test.InsertClusters(t, fixture.Cluster())
+	test.InsertImages(t, fixture.Image())
 	test.InsertServers(t, expected)
 
-	actual, err := pg.DeleteServer(ctx, expected.ID)
+	actual, err := pg.DeleteMinigameServer(ctx, expected.ID)
 	require.NoError(t, err)
 
 	if d := cmp.Diff(expected, actual, cmpopts.EquateComparable(netip.Addr{})); d != "" {
 		t.Fatalf("mismatch (-want +got):\n%s", d)
 	}
 
-	_, err = pg.ServerByID(ctx, expected.ID)
+	_, err = pg.MinigameServerByID(ctx, expected.ID)
 	require.ErrorIs(t, err, server.ErrServerNotFound)
 }

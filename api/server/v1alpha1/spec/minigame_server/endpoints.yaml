@@ -1,5 +1,5 @@
 paths:
-  /server/v1alpha1/projects/{projectId}/servers:
+  /server/v1alpha1/projects/{projectId}/minigame-servers:
     parameters:
       - name: projectId
         in: path
@@ -8,10 +8,10 @@ paths:
           type: string
           format: uuid
     get:
-      operationId: list_servers
-      summary: List servers
+      operationId: list_minigame_servers
+      summary: List minigame servers
       tags:
-        - servers
+        - Minigame servers
       responses:
         '200':
           description: OK
@@ -19,27 +19,27 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [servers]
+                required: [minigameServers]
                 properties:
-                  servers:
+                  minigameServers:
                     type: array
                     items:
-                      $ref: '#/components/schemas/Server'
+                      $ref: '#/components/schemas/MinigameServer'
     post:
-      operationId: create_server
-      summary: Create a server
+      operationId: create_minigame_server
+      summary: Create a minigame server
       tags:
-        - servers
+        - Minigame servers
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateServerRequest'
+              $ref: '#/components/schemas/CreateMinigameServerRequest'
       responses:
         '202':
           $ref: '#/components/responses/JobCreateResponse'
-  /server/v1alpha1/projects/{projectId}/servers/{id}:
+  /server/v1alpha1/projects/{projectId}/minigame-servers/{id}:
     parameters:
       - name: projectId
         in: path
@@ -53,38 +53,24 @@ paths:
         schema:
           type: string
     get:
-      operationId: get_server
-      summary: Get a server
+      operationId: get_minigame_server
+      summary: Get a minigame server
       tags:
-        - servers
+        - Minigame servers
       responses:
         '200':
           description: OK
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GetServerResponse'
+                $ref: '#/components/schemas/GetMinigameServerResponse'
         '404':
           $ref: '#/components/responses/NotFoundError'
-    patch:
-      operationId: update_server
-      summary: Update a server
-      tags:
-        - servers
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateServerRequest'
-      responses:
-        '202':
-          $ref: '#/components/responses/JobCreateResponse'
     delete:
-      operationId: delete_server
-      summary: 'Delete a server. The root volume is retained and not deleted with the server.'
+      operationId: delete_minigame_server
+      summary: 'Delete a minigame server'
       tags:
-        - servers
+        - Minigame servers
       responses:
         '202':
           $ref: '#/components/responses/JobCreateResponse'

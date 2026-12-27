@@ -5,22 +5,29 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/spacechunks/control-plane/internal/service/server/image"
 	"github.com/spacechunks/control-plane/internal/service/server/kube"
+	"github.com/spacechunks/control-plane/internal/service/server/postgres/query"
 	"github.com/spacechunks/control-plane/internal/service/server/server"
 )
 
-func toDomainServer(r serverRelationsRow) (server.Server, error) {
+func toDomainServer(r minigameServerRelationsRow) (server.Minigame, error) {
 	var labels map[string]string
 	if err := json.Unmarshal(r.Server.Labels, &labels); err != nil {
-		return server.Server{}, fmt.Errorf("unmarshal labels: %w", err)
+		return server.Minigame{}, fmt.Errorf("unmarshal server labels: %w", err)
 	}
 
-	ret := server.Server{
+	img, err := toDomainImage(r.Image)
+	if err != nil {
+		return server.Minigame{}, fmt.Errorf("image: %w", err)
+	}
+
+	ret := server.Minigame{
 		ID:        r.Server.ID,
 		Name:      r.Server.Name,
-		Type:      server.ServerType(strings.ToLower(string(r.Server.Type))),
 		Labels:    labels,
 		State:     server.ServerState(strings.ToLower(string(r.Server.State))),
+		Image:     img,
 		CreatedAt: r.Server.CreatedAt.UTC(),
 		UpdatedAt: r.Server.UpdatedAt.UTC(),
 		Cluster: kube.Cluster{
@@ -42,4 +49,21 @@ func toDomainServer(r serverRelationsRow) (server.Server, error) {
 	}
 
 	return ret, nil
+}
+
+func toDomainImage(img query.Image) (image.Image, error) {
+	var labels map[string]string
+	if err := json.Unmarshal(img.Labels, &labels); err != nil {
+		return image.Image{}, fmt.Errorf("unmarshal labels: %w", err)
+	}
+
+	return image.Image{
+		ID:         img.ID,
+		Name:       img.Name,
+		Labels:     labels,
+		UploadedAt: img.UploadedAt,
+		PushedAt:   img.PushedAt,
+		CreatedAt:  img.CreatedAt,
+		UpdatedAt:  img.UpdatedAt,
+	}, nil
 }
